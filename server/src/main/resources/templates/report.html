@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的阅读报告 · 阅读生物钟</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">阅读生物钟</a>
+      <span class="nav">
+        <a class="link" href="/share">分享卡片</a>
+        <a class="link" href="/bind">切换账号</a>
+      </span>
+    </header>
+
+    <section class="state" id="loading">
+      <div class="spinner"></div>
+      <h2>正在为你写这份报告</h2>
+      <p>七章内容需要一点时间，大约 1 分钟。页面可以先放着，写完后会自动出现。</p>
+    </section>
+
+    <section class="state hidden" id="error-state">
+      <h2>报告没有生成成功</h2>
+      <p id="error-text">请稍后再试。</p>
+      <a class="btn ghost" href="/bind">重新绑定 Key</a>
+    </section>
+
+    <main class="hidden" id="report"></main>
+
+    <footer style="padding:40px 0 60px;font-size:12px;color:var(--muted);">
+      阅读生物钟 · 基于微信读书书架与阅读行为生成 · 所有数字均可回查原始数据
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var token = localStorage.getItem("rc_token");
+      if (!token) {
+        window.location.href = "/bind";
+        return;
+      }
+
+      var nickname = localStorage.getItem("rc_nickname") || "你";
+
+      function request(url, method) {
+        return fetch(url, {
+          method: method,
+          headers: { Authorization: "Bearer " + token }
+        }).then(function (response) {
+          return response.json().catch(function () {
+            return { code: response.status, msg: "服务返回了无法解析的内容" };
+          }).then(function (body) {
+            return { status: response.status, body: body };
+          });
+        });
+      }
+
+      function handleAuth(result) {
+        if (result.status === 401 || (result.body && result.body.code === 401)) {
+          localStorage.removeItem("rc_token");
+          window.location.href = "/bind";
+          return true;
+        }
+        return false;
+      }
+
+      Promise.all([
+        request("/api/report/longform/generate", "POST"),
+        request("/api/report/generate", "POST").catch(function (err) {
+          return { status: 0, body: { code: -1, msg: err.message } };
+        })
+      ]).then(function (results) {
+        var longform = results[0];
+        var structured = results[1];
+        if (handleAuth(longform) || handleAuth(structured)) return;
+        if (!longform.body || longform.body.code !== 0 || !longform.body.data) {
+          throw new Error((longform.body && longform.body.msg) || "生成失败，请稍后再试。");
+        }
+        var agg = structured.body && structured.body.code === 0 ? structured.body.data : null;
+        render(longform.body.data, agg);
+      }).catch(function (err) {
+        document.getElementById("loading").classList.add("hidden");
+        document.getElementById("error-state").classList.remove("hidden");
+        document.getElementById("error-text").textContent = err.message || "网络异常，请稍后再试。";
+      });
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+      }
+
+      function stat(value, unit, label) {
+        var box = el("div", "stat");
+        var v = el("div", "v", String(value));
+        if (unit) v.appendChild(el("small", null, unit));
+        box.appendChild(v);
+        box.appendChild(el("div", "k", label));
+        return box;
+      }
+
+      function fmtHours(seconds) {
+        return (Math.round((seconds || 0) / 3600 * 10) / 10).toFixed(1);
+      }
+
+      function pct(value) {
+        return Math.round((value || 0) * 100);
+      }
+
+      function render(longform, agg) {
+        var root = document.getElementById("report");
+        root.innerHTML = "";
+        var chapters = longform.chapters || [];
+        var byKey = {};
+        chapters.forEach(function (chapter) { byKey[chapter.key] = chapter; });
+
+        root.appendChild(cover(longform, agg, chapters));
+        root.appendChild(chapterBlock("overview", "总览", byKey.overview, function () {
+          return overviewVisual(agg);
+        }));
+        root.appendChild(chapterBlock("preference", "阅读偏好画像", byKey.preference, function () {
+          return preferenceVisual(agg);
+        }));
+        root.appendChild(chapterBlock("timeline", "偏好时间线", byKey.timeline, function () {
+          return timelineVisual(agg);
+        }));
+        root.appendChild(chapterBlock("clock", "阅读时间点", byKey.clock, function () {
+          return clockVisual(agg);
+        }));
+        root.appendChild(chapterBlock("shelf", "书架的两层", byKey.shelf, function () {
+          return shelfVisual(agg);
+        }));
+        root.appendChild(chapterBlock("recommend", "精细推荐", byKey.recommend, function () {
+          return recommendVisual(agg);
+        }));
+        root.appendChild(chapterBlock("closing", "结语", byKey.closing, function () {
+          return closingVisual(agg);
+        }));
+
+        document.getElementById("loading").classList.add("hidden");
+        root.classList.remove("hidden");
+      }
+
+      function cover(longform, agg, chapters) {
+        var section = el("section", "cover");
+        section.appendChild(el("div", "kicker", "Reading Clock Report"));
+        section.appendChild(el("h1", null, nickname + "的阅读报告"));
+
+        var motif = agg && agg.preference && agg.preference.motifSentence
+          ? agg.preference.motifSentence.replace(/[。；，、\s]+$/, "")
+          : "";
+        var sub = motif
+          ? "这份报告从书架、阅读时长、时段分布、偏好时间线和推荐五个角度，解释你为什么反复回到「" + motif + "」。"
+          : "这份报告从书架、阅读时长、时段分布、偏好时间线和推荐五个角度，还原你的阅读习惯。";
+        section.appendChild(el("p", "sub", sub));
+
+        var meta = el("div", "meta");
+        function metaItem(label, value) {
+          var box = el("div");
+          box.appendChild(el("b", null, label));
+          box.appendChild(document.createTextNode(value));
+          meta.appendChild(box);
+        }
+        metaItem("生成时间", new Date().toLocaleString("zh-CN", { hour12: false }));
+        metaItem("字数", (longform.totalWords || 0) + " 字");
+        metaItem("章节", chapters.length + " 章");
+        metaItem("来源", longform.cached ? "缓存" : "本次生成");
+        section.appendChild(meta);
+
+        if (agg && agg.overview) {
+          var o = agg.overview;
+          var stats = el("div", "stats");
+          stats.appendChild(stat(o.shelfTotal, "本", "书架总数"));
+          stats.appendChild(stat(o.readBooks, "本", "打开过"));
+          stats.appendChild(stat(o.finishedBooks, "本", "已读完"));
+          stats.appendChild(stat(o.unopenedBooks, "本", "从未打开"));
+          section.appendChild(stats);
+
+          var stats2 = el("div", "stats two");
+          stats2.appendChild(stat(fmtHours(o.totalReadSeconds), "小时", "累计阅读"));
+          stats2.appendChild(stat(o.readDays, "天", "有阅读的天数"));
+          stats2.appendChild(stat(o.avgMinutesPerDay, "分钟", "日均阅读"));
+          stats2.appendChild(stat(o.noteCount, "条", "笔记"));
+          section.appendChild(stats2);
+        }
+        return section;
+      }
+
+      function chapterBlock(key, fallbackTitle, chapter, visualBuilder) {
+        var section = el("section", "chapter");
+        var title = el("h2");
+        var index = ["overview", "preference", "timeline", "clock", "shelf", "recommend", "closing"].indexOf(key) + 1;
+        title.appendChild(el("span", "num", String(index).padStart(2, "0")));
+        title.appendChild(document.createTextNode(chapter && chapter.title ? chapter.title : fallbackTitle));
+        if (chapter && chapter.status && chapter.status !== "done") {
+          title.appendChild(el("span", "tag warn", chapter.status === "fallback" ? "模板降级" : "待复核"));
+        }
+        section.appendChild(title);
+
+        var info = [];
+        if (chapter) {
+          info.push((chapter.wordCount || 0) + " 字");
+          if (chapter.droppedCount > 0) {
+            info.push(chapter.droppedCount + " 段未通过事实回查，已剔除");
+          }
+        }
+        if (info.length) section.appendChild(el("div", "info", info.join(" · ")));
+
+        if (visualBuilder) {
+          var visual = visualBuilder();
+          if (visual) section.appendChild(visual);
+        }
+
+        if (chapter && chapter.content) {
+          var paragraphs = el("div");
+          String(chapter.content).split(/\n\s*\n/).forEach(function (text) {
+            if (text.trim()) paragraphs.appendChild(el("p", null, text.trim()));
+          });
+          section.appendChild(paragraphs);
+        }
+        return section;
+      }
+
+      function overviewVisual(agg) {
+        if (!agg || !agg.overview) return null;
+        var o = agg.overview;
+        var total = o.shelfTotal || 1;
+        var wrap = el("div", "dims");
+
+        function row(label, count, color) {
+          var dim = el("div", "dim");
+          var head = el("div", "dh");
+          head.appendChild(el("span", "dn", label));
+          head.appendChild(el("span", "dv", count + " 本 · 占 " + Math.round(count * 100 / total) + "%"));
+          dim.appendChild(head);
+          var track = el("div", "track");
+          var fill = el("div", "fill" + (color === "alt" ? " alt" : ""));
+          fill.style.width = Math.max(1, count * 100 / total) + "%";
+          track.appendChild(fill);
+          dim.appendChild(track);
+          return dim;
+        }
+
+        wrap.appendChild(row("已读完", o.finishedBooks, "alt"));
+        wrap.appendChild(row("在读", o.readingBooks, ""));
+        wrap.appendChild(row("从未打开", o.unopenedBooks, ""));
+        return wrap;
+      }
+
+      function preferenceVisual(agg) {
+        if (!agg || !agg.preference) return null;
+        var p = agg.preference;
+        var fragment = document.createDocumentFragment();
+
+        if (p.dimensions) {
+          var card = el("div", "dims");
+          Object.keys(p.dimensions).forEach(function (name) {
+            var dim = p.dimensions[name];
+            if (!dim || !dim.normalized) return;
+            var entries = Object.keys(dim.normalized).map(function (k) {
+              return { name: k, value: dim.normalized[k] };
+            }).sort(function (a, b) { return b.value - a.value; });
+            if (!entries.length) return;
+
+            var top = entries[0];
+            var block = el("div", "dim");
+            var head = el("div", "dh");
+            head.appendChild(el("span", "dn", name));
+            head.appendChild(el("span", "dv", top.name + " · " + pct(top.value) + "%"));
+            block.appendChild(head);
+
+            var track = el("div", "track");
+            var fill = el("div", "fill" + (name === "基调" ? " alt" : ""));
+            fill.style.width = Math.max(2, pct(top.value)) + "%";
+            track.appendChild(fill);
+            block.appendChild(track);
+
+            var ev = entries.slice(0, 3).map(function (entry) {
+              return entry.name + " " + pct(entry.value) + "%";
+            }).join(" / ");
+            block.appendChild(el("div", "ev", ev));
+            card.appendChild(block);
+          });
+          fragment.appendChild(card);
+        }
+
+        if (p.motifSentence) {
+          var motif = el("div", "motif");
+          motif.appendChild(el("div", "ml", "Motif · 母题"));
+          motif.appendChild(el("h3", null, p.motifSentence));
+          if (p.motifCandidates && p.motifCandidates.length) {
+            var chips = el("div", "chips");
+            p.motifCandidates.slice(0, 5).forEach(function (candidate) {
+              chips.appendChild(el("span", "chip", candidate.tag + " " + pct(candidate.coverage) + "%"));
+            });
+            motif.appendChild(chips);
+          }
+          motif.appendChild(el("p", null, p.motifRelaxed
+            ? "母题覆盖率未达到 60% 阈值，这里展示的是覆盖率最高的三个候选，仅作倾向参考。"
+            : "以上母题在已读书目中的覆盖率均超过 60%，可以直接作为推荐依据。"));
+          fragment.appendChild(motif);
+        }
+
+        if (p.yearComparison && p.yearComparison.summary) {
+          fragment.appendChild(el("div", "subhead", "口味迁移"));
+          fragment.appendChild(el("p", null, p.yearComparison.summary));
+        }
+        return fragment;
+      }
+
+      function timelineVisual(agg) {
+        if (!agg || !agg.timeline) return null;
+        var t = agg.timeline;
+        var fragment = document.createDocumentFragment();
+
+        function list(title, items, render) {
+          if (!items || !items.length) return;
+          fragment.appendChild(el("div", "subhead", title));
+          var tl = el("div", "tl");
+          items.slice(0, 4).forEach(function (item) {
+            var node = el("div", "item");
+            var rendered = render(item);
+            node.appendChild(el("div", "when", rendered.when));
+            node.appendChild(el("div", "what", rendered.what));
+            if (rendered.note) node.appendChild(el("div", "note", rendered.note));
+            tl.appendChild(node);
+          });
+          fragment.appendChild(tl);
+        }
+
+        list("加入书架的批次", t.addBatches, function (batch) {
+          return {
+            when: batch.month,
+            what: "一次加入 " + batch.count + " 本",
+            note: batch.sampleTitles && batch.sampleTitles.length
+              ? "例如 " + batch.sampleTitles.slice(0, 3).join("、") : ""
+          };
+        });
+
+        list("读完的时间线", t.finishes, function (group) {
+          return {
+            when: group.month,
+            what: "读完 " + (group.titles ? group.titles.length : 0) + " 本",
+            note: group.titles && group.titles.length ? group.titles.slice(0, 4).join("、") : ""
+          };
+        });
+
+        if (t.versions && t.versions.length) {
+          fragment.appendChild(el("div", "subhead", "换版黏性"));
+          var box = el("div", "shelfbox");
+          var ul = el("ul");
+          t.versions.slice(0, 4).forEach(function (version) {
+            var li = el("li");
+            li.appendChild(el("span", null, version.title + " · " + version.count + " 个版本"));
+            var statuses = (version.entries || []).map(function (entry) {
+              return entry.status + (entry.finishDate ? " " + entry.finishDate : "");
+            }).join("；");
+            li.appendChild(el("em", null, statuses));
+            ul.appendChild(li);
+          });
+          box.appendChild(ul);
+          fragment.appendChild(box);
+        }
+
+        if (t.authors && t.authors.length) {
+          fragment.appendChild(el("div", "subhead", "重复出现的作者"));
+          var chips = el("div", "chips");
+          t.authors.slice(0, 8).forEach(function (author) {
+            chips.appendChild(el("span", "chip dark", author.author + " · " + author.count + " 本"));
+          });
+          fragment.appendChild(chips);
+        }
+        return fragment.childNodes.length ? fragment : null;
+      }
+
+      function clockVisual(agg) {
+        if (!agg || !agg.clock || !agg.clock.peakHours || !agg.clock.peakHours.length) return null;
+        var clock = agg.clock;
+        var hours = clock.peakHours.slice().sort(function (a, b) { return a.hour - b.hour; });
+        var max = Math.max.apply(null, hours.map(function (h) { return h.percent; })) || 1;
+
+        var card = el("div", "hours");
+        var bars = el("div", "bars");
+        hours.forEach(function (h) {
+          var col = el("div", "hcol");
+          var bar = el("div", "hbar" + (h.percent === max ? " hot" : ""));
+          bar.style.height = Math.max(3, h.percent / max * 100) + "%";
+          bar.title = h.hour + ":00 · " + h.percent + "%";
+          col.appendChild(bar);
+          bars.appendChild(col);
+        });
+        card.appendChild(bars);
+
+        var labels = el("div", "hlabel");
+        hours.forEach(function (h) {
+          labels.appendChild(el("span", null, String(h.hour).padStart(2, "0")));
+        });
+        card.appendChild(labels);
+
+        var cap = el("div", "cap");
+        var b1 = el("span");
+        b1.appendChild(el("b", null, "峰值窗口 "));
+        b1.appendChild(document.createTextNode(clock.peakWindow || "未知"));
+        cap.appendChild(b1);
+        var b2 = el("span");
+        b2.appendChild(el("b", null, "有记录的天数 "));
+        b2.appendChild(document.createTextNode(clock.readDays + " 天"));
+        cap.appendChild(b2);
+        card.appendChild(cap);
+        return card;
+      }
+
+      function shelfVisual(agg) {
+        if (!agg || !agg.shelf) return null;
+        var shelf = agg.shelf;
+        var compare = el("div", "compare");
+
+        function box(title, count, desc, entries) {
+          var node = el("div", "shelfbox");
+          var head = el("div", "sh");
+          head.appendChild(el("b", null, title));
+          head.appendChild(el("span", null, count + " 本"));
+          node.appendChild(head);
+          node.appendChild(el("p", "sd", desc));
+          var ul = el("ul");
+          (entries || []).slice(0, 8).forEach(function (entry) {
+            var li = el("li");
+            li.appendChild(el("span", null, entry.title));
+            li.appendChild(el("em", null, entry.days + " 天"));
+            ul.appendChild(li);
+          });
+          node.appendChild(ul);
+          if (entries && entries.length > 8) {
+            node.appendChild(el("p", "sd", "另有 " + (entries.length - 8) + " 本未列出"));
+          }
+          return node;
+        }
+
+        compare.appendChild(box("长期停留 · 理想自我", shelf.longStayCount,
+          "加入超过 350 天却从未打开，代表你希望成为的那种读者。", shelf.longStay));
+        compare.appendChild(box("近期加入 · 当下入口", shelf.shortStayCount,
+          "加入不到 70 天，是当下真正想读的入口，也是推荐的优先候选。", shelf.shortStay));
+        return compare;
+      }
+
+      function recommendVisual(agg) {
+        if (!agg || !agg.recommendations) return null;
+        var rec = agg.recommendations;
+        var fragment = document.createDocumentFragment();
+
+        function card(item, external) {
+          var recommendation = external ? item.recommendation : item;
+          var node = el("div", "reco");
+          var head = el("div", "rh");
+          var left = el("div");
+          left.appendChild(el("div", "rt", "《" + (recommendation.title || item.title) + "》"));
+          var author = recommendation.author || item.author || "";
+          left.appendChild(el("div", "ra", author + (item.category ? " · " + item.category : "")));
+          head.appendChild(left);
+          var score = el("div", "score", String(Math.round((recommendation.score || 0) * 10) / 10));
+          score.appendChild(el("small", null, "综合分"));
+          head.appendChild(score);
+          node.appendChild(head);
+
+          var why = el("div", "why");
+          (recommendation.reasons || []).forEach(function (reason) {
+            why.appendChild(el("span", null, reason.text));
+          });
+          node.appendChild(why);
+
+          if (external) {
+            var tags = el("div", "tags");
+            (item.matchedKeywords || []).forEach(function (keyword) {
+              tags.appendChild(el("span", "chip dark", keyword));
+            });
+            if (tags.childNodes.length) node.appendChild(tags);
+          }
+
+          var src = external
+            ? "微信读书站内检索 · 打开前需二次确认库存"
+            : "已在书架 " + (recommendation.shelfDays || 0) + " 天 · 六因子加权";
+          node.appendChild(el("div", "src", src));
+          return node;
+        }
+
+        if (rec.inShelf && rec.inShelf.length) {
+          fragment.appendChild(el("div", "subhead", "书架内 · 六因子打分"));
+          rec.inShelf.forEach(function (item) { fragment.appendChild(card(item, false)); });
+        }
+
+        if (rec.external && rec.external.length) {
+          fragment.appendChild(el("div", "subhead", "站外检索 · 需确认库存"));
+          rec.external.forEach(function (item) { fragment.appendChild(card(item, true)); });
+        } else if (rec.externalError) {
+          fragment.appendChild(el("div", "subhead", "站外检索"));
+          fragment.appendChild(el("p", null, "本次站外检索没有返回结果：" + rec.externalError));
+        }
+        return fragment.childNodes.length ? fragment : null;
+      }
+
+      function closingVisual(agg) {
+        if (!agg || !agg.closing) return null;
+        var closing = el("div", "closing");
+        closing.appendChild(el("h3", null, agg.closing.headline || ""));
+        if (agg.closing.evidence && agg.closing.evidence.length) {
+          var ul = el("ul");
+          agg.closing.evidence.forEach(function (text) {
+            ul.appendChild(el("li", null, text));
+          });
+          closing.appendChild(ul);
+        }
+        return closing;
+      }
+    })();
+  </script>
+</body>
+</html>

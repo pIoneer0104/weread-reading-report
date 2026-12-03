@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>阅读生物钟 · 你的阅读画像</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">阅读生物钟</a>
+      <a class="link" id="nav-link" href="/bind">绑定微信读书</a>
+    </header>
+
+    <section class="hero">
+      <div class="kicker">Reading Clock</div>
+      <h1>你的阅读，<br>长什么样？</h1>
+      <p class="sub">把微信读书里的书架、阅读时长和划线，整理成一份七章深度报告：你偏爱什么、什么时候读、哪些书一直没打开，以及接下来该读哪几本。</p>
+      <a class="btn" id="cta" href="/bind">生成我的阅读画像</a>
+      <p class="hint" id="last-report" style="display:none;">
+        已经绑定过？<a href="/report">查看上次生成的报告</a>
+      </p>
+    </section>
+
+    <section class="features">
+      <div class="feature">
+        <b>偏好画像</b>
+        <span>从 77 本书的视角、主题、基调、结构里，提炼出你真正在意的母题。</span>
+      </div>
+      <div class="feature">
+        <b>偏好时间线</b>
+        <span>按加入批次、读完时间、换版黏性和作者线索，还原口味是怎么变的。</span>
+      </div>
+      <div class="feature">
+        <b>精细推荐</b>
+        <span>书架内按六因子打分，再补两本站外候选，每条理由都能回指到具体数据。</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var token = localStorage.getItem("rc_token");
+      if (!token) return;
+      document.getElementById("nav-link").textContent = "我的报告";
+      document.getElementById("nav-link").href = "/report";
+      document.getElementById("cta").textContent = "查看我的阅读报告";
+      document.getElementById("cta").href = "/report";
+      document.getElementById("last-report").style.display = "block";
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+[Unit]
+Description=Reading Clock Server
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=reading
+WorkingDirectory=/opt/reading-clock
+EnvironmentFile=/opt/reading-clock/env
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/reading-clock/app.jar
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target

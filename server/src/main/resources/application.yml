@@ -1,0 +1,111 @@
+server:
+  port: ${SERVER_PORT:8080}
+  # 部署在 Nginx 后面时，让 ServletUriComponentsBuilder 使用 X-Forwarded-* 还原真实域名
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: reading-clock-server
+  datasource:
+    url: "${DB_URL:jdbc:mysql://localhost:3306/reading_clock?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}"
+    username: ${DB_USERNAME:root}
+    password: "${DB_PASSWORD:123456}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  thymeleaf:
+    cache: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+weread:
+  base-url: https://i.weread.qq.com/api/agent/gateway
+  skill-version: 1.0.6
+  # 不要把真实 Key 写进配置文件；在 IDEA 运行配置里加环境变量 WEREAD_API_KEY
+  api-key: ${WEREAD_API_KEY:}
+  timeout-seconds: 10
+  max-retries: 2
+
+preference:
+  weight-finished: 1.0
+  weight-progress: 0.7
+  weight-marked: 0.5
+  weight-light: 0.2
+  progress-threshold: 60
+  motif-min-weight: 0.5
+  motif-coverage-threshold: 0.6
+  motif-fallback-top-n: 3
+  year-min-books: 3
+
+recommend:
+  cos-weight: 0.50
+  author-weight: 0.15
+  theme-weight: 0.12
+  length-weight: 0.10
+  tone-weight: 0.08
+  readability-weight: 0.05
+  same-nationality-weight: 0.2
+  top-n: 4
+  theme-top-k: 10
+  motif-top-k: 10
+  tone-top-k: 5
+  long-stay-days: 350
+  short-stay-days: 70
+  exclude-long-stay: true
+  filter-suspicious-titles: true
+  keyword-limit: 5
+  external-candidate-limit: 10
+  external-top-n: 2
+  external-category-keyword: 小说
+
+deepseek:
+  base-url: https://api.deepseek.com
+  # 同样只走环境变量 DEEPSEEK_API_KEY
+  api-key: ${DEEPSEEK_API_KEY:}
+  model: deepseek-chat
+  timeout-seconds: 180
+  temperature: 0.7
+  max-tokens: 4096
+
+report:
+  cache-ttl-hours: 24
+  rate-limit-per-minute: 10
+  rate-limit-enabled: true
+  # 长文生成防滥用：每用户每天最多生成次数（force 也计数），以及全局同时生成上限
+  ai-daily-generate-limit: ${AI_DAILY_LIMIT:3}
+  ai-max-concurrent: ${AI_MAX_CONCURRENT:2}
+  in-shelf-top-n: 4
+  external-top-n: 2
+  # 报告生成时站外候选上限，控制模型调用耗时
+  external-candidate-limit: 6
+  # 单章生成超时，超时后该章回落规则模板；大纲超时回落默认大纲
+  chapter-timeout-seconds: 20
+  outline-timeout-seconds: 45
+
+auth:
+  # 只从环境变量注入；留空则启动时随机生成（重启后已签发 token 与旧密文会失效）
+  jwt-secret: ${AUTH_JWT_SECRET:}
+  token-ttl-hours: 72
+  aes-key: ${AUTH_AES_KEY:}
+
+app:
+  # local / prod；非 local 环境开启调试接口会直接拒绝启动
+  env: ${APP_ENV:local}
+  share:
+    # 分享短链有效期，过期后自动失效
+    expire-days: ${SHARE_EXPIRE_DAYS:30}
+
+debug:
+  # 默认关闭；本地调试时显式设置 DEBUG_ENABLED=true，且 APP_ENV 必须是 local
+  enabled: ${DEBUG_ENABLED:false}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分享卡片 · 阅读生物钟</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">阅读生物钟</a>
+      <a class="link" href="/report">返回报告</a>
+    </header>
+
+    <section class="state" id="loading">
+      <div class="spinner"></div>
+      <h2>正在生成分享卡片</h2>
+      <p>把报告浓缩成一张竖版卡片，马上就好。</p>
+    </section>
+
+    <section class="state hidden" id="error-state">
+      <h2>暂时没能生成分享卡片</h2>
+      <p id="error-text">请稍后再试。</p>
+      <a class="btn ghost" href="/report">回到报告页</a>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var token = localStorage.getItem("rc_token");
+      if (!token) {
+        window.location.href = "/bind";
+        return;
+      }
+
+      fetch("/api/share/link", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token }
+      })
+        .then(function (response) {
+          return response.json().catch(function () {
+            return { code: response.status, msg: "服务返回了无法解析的内容" };
+          }).then(function (body) {
+            return { status: response.status, body: body };
+          });
+        })
+        .then(function (result) {
+          if (result.status === 401 || result.body.code === 401) {
+            localStorage.removeItem("rc_token");
+            window.location.href = "/bind";
+            return;
+          }
+          if (result.body.code !== 0 || !result.body.data || !result.body.data.url) {
+            throw new Error(result.body.msg || "生成失败，请稍后再试。");
+          }
+          window.location.replace(result.body.data.url);
+        })
+        .catch(function (err) {
+          document.getElementById("loading").classList.add("hidden");
+          document.getElementById("error-state").classList.remove("hidden");
+          document.getElementById("error-text").textContent = err.message || "网络异常，请稍后再试。";
+        });
+    })();
+  </script>
+</body>
+</html>

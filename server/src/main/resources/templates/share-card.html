@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title th:text="${card.nickname} + '的阅读报告 · 阅读生物钟'">阅读报告 · 阅读生物钟</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body class="share-body">
+  <div class="share-stage">
+    <article class="sharecard">
+      <div class="sc-head">
+        <span class="sc-brand">阅读生物钟</span>
+        <span class="sc-date" th:text="${card.date}">2026.12.03</span>
+      </div>
+
+      <div class="sc-kicker">Reading Clock · 阅读画像</div>
+      <h1 class="sc-title"><span th:text="${card.nickname}">你</span>的阅读报告</h1>
+
+      <p class="sc-motif" th:text="${card.motifSentence}">在书页之间，找到自己的节奏。</p>
+      <p class="sc-headline" th:if="${card.headline != null and !card.headline.isBlank()}"
+         th:text="${card.headline}"></p>
+
+      <div class="sc-stats">
+        <div><b th:text="${card.shelfTotal}">77</b><span>本书架</span></div>
+        <div><b th:text="${card.finishedBooks}">19</b><span>本读完</span></div>
+        <div><b th:text="${card.hours}">62.5</b><span>小时</span></div>
+        <div><b th:text="${card.readDays}">89</b><span>天有阅读</span></div>
+      </div>
+
+      <div class="sc-books" th:if="${!card.books.isEmpty()}">
+        <div class="sc-sub">如果只读三本</div>
+        <div class="sc-book" th:each="book : ${card.books}">
+          <div class="sc-book-top">
+            <span class="sc-rank" th:text="${book.rank}">1</span>
+            <span class="sc-book-title" th:text="'《' + ${book.title} + '》'">《书名》</span>
+            <span class="sc-score" th:text="${book.score}">61.9</span>
+          </div>
+          <div class="sc-book-meta" th:text="${book.author}">作者</div>
+          <div class="sc-book-why" th:text="${book.reason}">推荐理由</div>
+        </div>
+      </div>
+
+      <div class="sc-foot">
+        <div class="sc-link" th:text="${shortUrl}">http://localhost:8080/s/xxxx</div>
+        <div class="sc-tip" th:text="${card.chapterCount} + ' 章 · ' + ${card.totalWords} + ' 字 · 长按截图保存'">
+          7 章 · 7471 字 · 长按截图保存
+        </div>
+      </div>
+    </article>
+
+    <div class="sc-actions">
+      <button class="btn" type="button" onclick="window.print()">保存为图片</button>
+      <a class="btn ghost" href="/">我也要生成</a>
+      <button class="btn ghost hidden" id="revoke" type="button"
+              th:attr="data-code=${card.shortCode},data-owner=${card.ownerId}">停止分享</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var button = document.getElementById("revoke");
+      var token = localStorage.getItem("rc_token");
+      var userId = localStorage.getItem("rc_userId");
+      if (!button || !token || !userId || userId !== button.dataset.owner) {
+        return;
+      }
+      button.classList.remove("hidden");
+      button.addEventListener("click", function () {
+        if (!window.confirm("停止分享后，这个短链会立即失效，确定吗？")) {
+          return;
+        }
+        button.disabled = true;
+        fetch("/api/share/link/" + encodeURIComponent(button.dataset.code), {
+          method: "DELETE",
+          headers: { Authorization: "Bearer " + token }
+        })
+          .then(function (response) {
+            return response.json().catch(function () {
+              return { code: response.status, msg: "服务返回了无法解析的内容" };
+            });
+          })
+          .then(function (body) {
+            if (body.code === 0) {
+              document.querySelector(".sharecard").innerHTML =
+                '<div class="sc-revoked">分享已停止，这个链接不会再打开。</div>';
+              button.classList.add("hidden");
+              return;
+            }
+            if (body.code === 401) {
+              localStorage.removeItem("rc_token");
+              window.location.href = "/bind";
+              return;
+            }
+            window.alert(body.msg || "撤销失败，请稍后再试。");
+            button.disabled = false;
+          })
+          .catch(function () {
+            window.alert("网络异常，请稍后再试。");
+            button.disabled = false;
+          });
+      });
+    })();
+  </script>
+</body>
+</html>

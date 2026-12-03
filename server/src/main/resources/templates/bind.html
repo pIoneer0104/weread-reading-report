@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>绑定微信读书 · 阅读生物钟</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/">阅读生物钟</a>
+      <a class="link" href="/">返回首页</a>
+    </header>
+
+    <div class="center">
+      <div class="card">
+        <h2>绑定你的微信读书</h2>
+        <p class="desc">填入微信读书开放接口的 API Key，我们会用它读取你的书架与阅读数据，生成一份只属于你的七章报告。</p>
+
+        <form id="bind-form" autocomplete="off">
+          <div class="field">
+            <label for="api-key">API Key</label>
+            <input id="api-key" name="apiKey" type="password" placeholder="粘贴你的 API Key" spellcheck="false" autocomplete="off">
+          </div>
+          <button class="btn" id="submit" type="submit">开始生成</button>
+          <div class="msg error" id="error"></div>
+        </form>
+
+        <p class="tip">Key 只用于换取登录凭证，服务端以 AES-GCM 加密存储，不会明文落盘，也不会出现在页面日志里。你可以随时在设置中解绑。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById("bind-form");
+      var input = document.getElementById("api-key");
+      var button = document.getElementById("submit");
+      var error = document.getElementById("error");
+
+      function showError(text) {
+        error.textContent = text;
+        error.classList.add("show");
+      }
+
+      function clearError() {
+        error.textContent = "";
+        error.classList.remove("show");
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearError();
+
+        var apiKey = input.value.trim();
+        if (!apiKey) {
+          showError("请先填入 API Key。");
+          input.focus();
+          return;
+        }
+
+        button.disabled = true;
+        button.textContent = "正在验证 Key…";
+
+        fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ apiKey: apiKey })
+        })
+          .then(function (response) {
+            return response.json().catch(function () {
+              return { code: response.status, msg: "服务返回了无法解析的内容" };
+            });
+          })
+          .then(function (body) {
+            if (body.code !== 0 || !body.data || !body.data.token) {
+              throw new Error(body.msg || "登录失败，请检查 Key 是否正确。");
+            }
+            localStorage.setItem("rc_token", body.data.token);
+            localStorage.setItem("rc_nickname", body.data.nickname || "微信读书用户");
+            localStorage.setItem("rc_vid", body.data.vid || "");
+            localStorage.setItem("rc_userId", String(body.data.userId || ""));
+            window.location.href = "/report";
+          })
+          .catch(function (err) {
+            button.disabled = false;
+            button.textContent = "开始生成";
+            showError(err.message || "网络异常，请稍后再试。");
+          });
+      });
+    })();
+  </script>
+</body>
+</html>
