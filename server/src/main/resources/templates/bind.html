@@ -15,30 +15,24 @@
 
     <div class="center">
       <div class="card">
-        <h2>一键绑定（推荐）</h2>
-        <p class="desc">不用复制粘贴。把下面的按钮拖进浏览器书签栏，之后在微信读书 skill 网页点一下，Key 会自动带回来。</p>
-        <ol class="steps">
-          <li>把 <a id="bookmarklet" class="btn" href="javascript:void(0)" draggable="true">获取阅读 Key</a> 拖到书签栏，也可以右键它选择「添加到书签」。</li>
-          <li>新开标签页，打开微信读书 skill 网页并完成登录。</li>
-          <li>点一下书签栏里的「获取阅读 Key」，页面会自动跳回这里并完成登录。</li>
-        </ol>
-        <p class="tip">如果点了书签没有反应，说明该页面拦截了书签脚本，请改用下面的手动方式。</p>
-      </div>
+        <h2>绑定你的微信读书</h2>
+        <p class="desc">我们需要一个只读的 Key 来获取你的书架与阅读记录，生成一份只属于你的七章报告。</p>
 
-      <div class="card">
-        <h2>或者手动粘贴</h2>
-        <p class="desc">填入微信读书开放接口的 API Key，我们会用它读取你的书架与阅读数据，生成一份只属于你的七章报告。</p>
+        <ol class="steps">
+          <li>打开微信读书 skill 网页并完成登录，在页面上找到 Key，点旁边的复制按钮。</li>
+          <li>回到这里，把 Key 粘贴到下面，点「开始生成」。</li>
+        </ol>
 
         <form id="bind-form" autocomplete="off">
           <div class="field">
             <label for="api-key">API Key</label>
-            <input id="api-key" name="apiKey" type="password" placeholder="粘贴你的 API Key" spellcheck="false" autocomplete="off">
+            <input id="api-key" name="apiKey" type="password" placeholder="粘贴 wrk- 开头的 Key" spellcheck="false" autocomplete="off">
           </div>
           <button class="btn" id="submit" type="submit">开始生成</button>
           <div class="msg error" id="error"></div>
         </form>
 
-        <p class="tip">Key 只用于换取登录凭证，服务端以 AES-GCM 加密存储，不会明文落盘，也不会出现在页面日志里。你可以随时在设置中解绑。</p>
+        <p class="tip">Key 只用于读取你的阅读数据，服务端以 AES-GCM 加密存储，不会明文落盘，也不会写进日志。你可以随时解绑。</p>
       </div>
     </div>
   </div>
@@ -49,22 +43,17 @@
       var input = document.getElementById("api-key");
       var button = document.getElementById("submit");
       var error = document.getElementById("error");
-      var bookmarklet = document.getElementById("bookmarklet");
 
-      function buildBookmarklet() {
-        var origin = location.origin;
-        return "javascript:(function(){"
-          + "var re=/wrk-[A-Za-z0-9_-]{8,}/,k='';"
-          + "function scan(s){try{for(var i=0;i<s.length;i++){var v=s.getItem(s.key(i))||'';var m=v.match(re);if(m)return m[0];}}catch(e){}return '';}"
-          + "try{k=scan(localStorage)||scan(sessionStorage)||((document.cookie.match(re)||[])[0]||'');}catch(e){}"
-          + "if(!k){try{var els=document.querySelectorAll('input,textarea');for(var i=0;i<els.length;i++){var m=(els[i].value||'').match(re);if(m){k=m[0];break;}}}catch(e){}}"
-          + "if(!k){try{var m=document.body.innerText.match(re);if(m)k=m[0];}catch(e){}}"
-          + "if(!k){alert('没找到 Key，请确认已经登录微信读书 skill 网页');return;}"
-          + "location.href='" + origin + "/bind#k='+encodeURIComponent(k);"
-          + "})();";
+      var KEY_PATTERN = /wrk-[A-Za-z0-9_-]{8,}/;
+
+      function normalizeKey(raw) {
+        var text = (raw || "").trim();
+        var matched = text.match(KEY_PATTERN);
+        if (matched) {
+          return matched[0];
+        }
+        return text.replace(/^["'`]+|["'`]+$/g, "").replace(/^Bearer\s+/i, "").trim();
       }
-
-      bookmarklet.setAttribute("href", buildBookmarklet());
 
       function showError(text) {
         error.textContent = text;
@@ -76,7 +65,35 @@
         error.classList.remove("show");
       }
 
-      function login(apiKey) {
+      input.addEventListener("paste", function () {
+        setTimeout(function () {
+          var cleaned = normalizeKey(input.value);
+          if (cleaned !== input.value) {
+            input.value = cleaned;
+          }
+          clearError();
+        }, 0);
+      });
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearError();
+
+        var apiKey = normalizeKey(input.value);
+        input.value = apiKey;
+
+        if (!apiKey) {
+          showError("请先填入 API Key。");
+          input.focus();
+          return;
+        }
+
+        if (!/^wrk-[A-Za-z0-9_-]{8,}$/.test(apiKey)) {
+          showError("这看起来不像有效的 Key，它应该以 wrk- 开头。请回到 skill 页面重新复制。");
+          input.select();
+          return;
+        }
+
         button.disabled = true;
         button.textContent = "正在验证 Key…";
 
@@ -105,37 +122,7 @@
             button.textContent = "开始生成";
             showError(err.message || "网络异常，请稍后再试。");
           });
-      }
-
-      form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        clearError();
-
-        var apiKey = input.value.trim();
-        if (!apiKey) {
-          showError("请先填入 API Key。");
-          input.focus();
-          return;
-        }
-        login(apiKey);
       });
-
-      // 书签脚本把 Key 放在 URL 片段里带回来，片段不会发送到服务器，也不进访问日志
-      var match = (location.hash || "").match(/[#&]k=([^&]+)/);
-      if (match) {
-        var key = "";
-        try {
-          key = decodeURIComponent(match[1]);
-        } catch (e) {
-          key = "";
-        }
-        history.replaceState(null, "", location.pathname);
-        if (key) {
-          input.value = key;
-          clearError();
-          login(key);
-        }
-      }
     })();
   </script>
 </body>

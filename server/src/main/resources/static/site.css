@@ -1078,23 +1078,15 @@ h1 {
   color: var(--muted);
 }
 
-/* ---------- 绑定页：书签一键获取 ---------- */
+/* ---------- 绑定页：获取步骤 ---------- */
 .card .steps {
-  margin: 0;
+  margin: 0 0 24px;
   padding-left: 20px;
   font-size: 14px;
   color: var(--muted);
-  line-height: 2;
+  line-height: 1.9;
 }
 
 .card .steps li {
-  margin-bottom: 4px;
-}
-
-.card .steps .btn {
-  width: auto;
-  margin: 0 2px;
-  padding: 6px 14px;
-  font-size: 13px;
-  vertical-align: middle;
+  margin-bottom: 6px;
 }
