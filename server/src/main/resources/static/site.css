@@ -7,6 +7,8 @@
   --accent: #9a5b34;
   --accent2: #3d6b5a;
   --max: 760px;
+  --font-serif: "Songti SC", "STSong", "SimSun", "Noto Serif SC", "Source Han Serif SC", serif;
+  --font-kai: "Kaiti SC", "STKaiti", "KaiTi", "楷体", var(--font-serif);
 }
 
 * {
@@ -22,12 +24,19 @@ body {
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-serif);
   font-size: 16px;
   line-height: 1.8;
   letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-kai);
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .wrap {
@@ -367,39 +376,110 @@ h1 {
   margin-top: 5px;
 }
 
-.chapter {
-  padding: 52px 0 14px;
-  border-bottom: 1px dashed var(--rule);
+/* 章节导航 */
+
+.toc {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 12px 0;
+  margin: 0 0 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
 }
 
-.chapter:last-child {
-  border-bottom: none;
+.toc::-webkit-scrollbar {
+  display: none;
+}
+
+.toc-item {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.toc-item:hover {
+  background: var(--bg2);
+  color: var(--ink);
+}
+
+.toc-item.active {
+  background: var(--ink);
+  color: #f4efe6;
+}
+
+.toc-num {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  opacity: 0.65;
+  font-family: var(--font-serif);
+}
+
+.chapter {
+  padding: 76px 0 20px;
+  scroll-margin-top: 72px;
 }
 
 .chapter h2 {
-  font-size: 23px;
-  margin: 0 0 6px;
-  letter-spacing: -0.01em;
+  font-size: 27px;
+  margin: 0 0 8px;
+  letter-spacing: 0.01em;
 }
 
 .chapter h2 .num {
   font-size: 12px;
   color: var(--accent);
   letter-spacing: 0.14em;
-  margin-right: 10px;
-  vertical-align: 2px;
+  margin-right: 12px;
+  vertical-align: 3px;
+  font-family: var(--font-serif);
 }
 
 .chapter .info {
   font-size: 12.5px;
   color: var(--muted);
-  margin-bottom: 18px;
+  margin-bottom: 22px;
 }
 
 .chapter p {
   margin: 0 0 18px;
   font-size: 16px;
   line-height: 1.95;
+}
+
+.chapter .body-text p {
+  margin: 0 0 22px;
+}
+
+.chapter .body-text p.lead {
+  font-size: 18.5px;
+  line-height: 1.95;
+  margin-bottom: 24px;
+}
+
+figure.visual {
+  margin: 26px 0 28px;
+}
+
+figure.visual figcaption {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+  font-family: var(--font-kai);
+  letter-spacing: 0.02em;
 }
 
 .subhead {

@@ -150,30 +150,74 @@
         chapters.forEach(function (chapter) { byKey[chapter.key] = chapter; });
 
         root.appendChild(cover(longform, agg, chapters));
+        root.appendChild(buildToc(byKey));
         root.appendChild(chapterBlock("overview", "总览", byKey.overview, function () {
           return overviewVisual(agg);
-        }));
+        }, "书架里的书按打开情况分成四类，柱子越长，这类书越多。"));
         root.appendChild(chapterBlock("preference", "阅读偏好画像", byKey.preference, function () {
           return preferenceVisual(agg);
-        }));
+        }, "六个维度各自最突出的倾向，百分比表示该倾向在书架中的覆盖程度。"));
         root.appendChild(chapterBlock("timeline", "偏好时间线", byKey.timeline, function () {
           return timelineVisual(agg);
-        }));
+        }, "按加入、读完、换版、作者四条线索排出的偏好轨迹。"));
         root.appendChild(chapterBlock("clock", "阅读时间点", byKey.clock, function () {
           return clockVisual(agg);
-        }));
+        }, "一天中各时段的阅读占比，最高的那根柱子是你的阅读高峰。"));
         root.appendChild(chapterBlock("shelf", "书架的两层", byKey.shelf, function () {
           return shelfVisual(agg);
-        }));
+        }, "按在书架停留的时长分成两层，长期未读和近期加入代表两种不同的阅读意图。"));
         root.appendChild(chapterBlock("recommend", "精细推荐", byKey.recommend, function () {
           return recommendVisual(agg);
-        }));
+        }, "推荐书目按六因子加权打分，分数越高越贴合你的偏好。"));
         root.appendChild(chapterBlock("closing", "结语", byKey.closing, function () {
           return closingVisual(agg);
         }));
 
         document.getElementById("loading").classList.add("hidden");
         root.classList.remove("hidden");
+        observeToc();
+      }
+
+      var CHAPTERS = [
+        { key: "overview", name: "总览" },
+        { key: "preference", name: "阅读偏好画像" },
+        { key: "timeline", name: "偏好时间线" },
+        { key: "clock", name: "阅读时间点" },
+        { key: "shelf", name: "书架的两层" },
+        { key: "recommend", name: "精细推荐" },
+        { key: "closing", name: "结语" }
+      ];
+
+      function buildToc(byKey) {
+        var nav = el("nav", "toc");
+        CHAPTERS.forEach(function (item, index) {
+          var chapter = byKey[item.key];
+          var link = el("a", "toc-item");
+          link.href = "#" + item.key;
+          link.appendChild(el("span", "toc-num", String(index + 1).padStart(2, "0")));
+          link.appendChild(el("span", "toc-name", chapter && chapter.title ? chapter.title : item.name));
+          nav.appendChild(link);
+        });
+        return nav;
+      }
+
+      function observeToc() {
+        if (!("IntersectionObserver" in window)) return;
+        var links = {};
+        Array.prototype.forEach.call(document.querySelectorAll(".toc-item"), function (link) {
+          links[link.getAttribute("href").slice(1)] = link;
+        });
+        var observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            Object.keys(links).forEach(function (key) {
+              links[key].classList.toggle("active", key === entry.target.id);
+            });
+          });
+        }, { rootMargin: "-20% 0px -65% 0px" });
+        Array.prototype.forEach.call(document.querySelectorAll(".chapter"), function (section) {
+          observer.observe(section);
+        });
       }
 
       function cover(longform, agg, chapters) {
@@ -221,8 +265,9 @@
         return section;
       }
 
-      function chapterBlock(key, fallbackTitle, chapter, visualBuilder) {
+      function chapterBlock(key, fallbackTitle, chapter, visualBuilder, caption) {
         var section = el("section", "chapter");
+        section.id = key;
         var title = el("h2");
         var index = ["overview", "preference", "timeline", "clock", "shelf", "recommend", "closing"].indexOf(key) + 1;
         title.appendChild(el("span", "num", String(index).padStart(2, "0")));
@@ -243,13 +288,21 @@
 
         if (visualBuilder) {
           var visual = visualBuilder();
-          if (visual) section.appendChild(visual);
+          if (visual) {
+            var figure = el("figure", "visual");
+            figure.appendChild(visual);
+            if (caption) figure.appendChild(el("figcaption", null, caption));
+            section.appendChild(figure);
+          }
         }
 
         if (chapter && chapter.content) {
-          var paragraphs = el("div");
+          var paragraphs = el("div", "body-text");
+          var isLead = true;
           String(chapter.content).split(/\n\s*\n/).forEach(function (text) {
-            if (text.trim()) paragraphs.appendChild(el("p", null, text.trim()));
+            if (!text.trim()) return;
+            paragraphs.appendChild(el("p", isLead ? "lead" : null, text.trim()));
+            isLead = false;
           });
           section.appendChild(paragraphs);
         }
