@@ -15,7 +15,18 @@
 
     <div class="center">
       <div class="card">
-        <h2>绑定你的微信读书</h2>
+        <h2>一键绑定（推荐）</h2>
+        <p class="desc">不用复制粘贴。把下面的按钮拖进浏览器书签栏，之后在微信读书 skill 网页点一下，Key 会自动带回来。</p>
+        <ol class="steps">
+          <li>把 <a id="bookmarklet" class="btn" href="javascript:void(0)" draggable="true">获取阅读 Key</a> 拖到书签栏，也可以右键它选择「添加到书签」。</li>
+          <li>新开标签页，打开微信读书 skill 网页并完成登录。</li>
+          <li>点一下书签栏里的「获取阅读 Key」，页面会自动跳回这里并完成登录。</li>
+        </ol>
+        <p class="tip">如果点了书签没有反应，说明该页面拦截了书签脚本，请改用下面的手动方式。</p>
+      </div>
+
+      <div class="card">
+        <h2>或者手动粘贴</h2>
         <p class="desc">填入微信读书开放接口的 API Key，我们会用它读取你的书架与阅读数据，生成一份只属于你的七章报告。</p>
 
         <form id="bind-form" autocomplete="off">
@@ -38,6 +49,22 @@
       var input = document.getElementById("api-key");
       var button = document.getElementById("submit");
       var error = document.getElementById("error");
+      var bookmarklet = document.getElementById("bookmarklet");
+
+      function buildBookmarklet() {
+        var origin = location.origin;
+        return "javascript:(function(){"
+          + "var re=/wrk-[A-Za-z0-9_-]{8,}/,k='';"
+          + "function scan(s){try{for(var i=0;i<s.length;i++){var v=s.getItem(s.key(i))||'';var m=v.match(re);if(m)return m[0];}}catch(e){}return '';}"
+          + "try{k=scan(localStorage)||scan(sessionStorage)||((document.cookie.match(re)||[])[0]||'');}catch(e){}"
+          + "if(!k){try{var els=document.querySelectorAll('input,textarea');for(var i=0;i<els.length;i++){var m=(els[i].value||'').match(re);if(m){k=m[0];break;}}}catch(e){}}"
+          + "if(!k){try{var m=document.body.innerText.match(re);if(m)k=m[0];}catch(e){}}"
+          + "if(!k){alert('没找到 Key，请确认已经登录微信读书 skill 网页');return;}"
+          + "location.href='" + origin + "/bind#k='+encodeURIComponent(k);"
+          + "})();";
+      }
+
+      bookmarklet.setAttribute("href", buildBookmarklet());
 
       function showError(text) {
         error.textContent = text;
@@ -49,17 +76,7 @@
         error.classList.remove("show");
       }
 
-      form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        clearError();
-
-        var apiKey = input.value.trim();
-        if (!apiKey) {
-          showError("请先填入 API Key。");
-          input.focus();
-          return;
-        }
-
+      function login(apiKey) {
         button.disabled = true;
         button.textContent = "正在验证 Key…";
 
@@ -88,7 +105,37 @@
             button.textContent = "开始生成";
             showError(err.message || "网络异常，请稍后再试。");
           });
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearError();
+
+        var apiKey = input.value.trim();
+        if (!apiKey) {
+          showError("请先填入 API Key。");
+          input.focus();
+          return;
+        }
+        login(apiKey);
       });
+
+      // 书签脚本把 Key 放在 URL 片段里带回来，片段不会发送到服务器，也不进访问日志
+      var match = (location.hash || "").match(/[#&]k=([^&]+)/);
+      if (match) {
+        var key = "";
+        try {
+          key = decodeURIComponent(match[1]);
+        } catch (e) {
+          key = "";
+        }
+        history.replaceState(null, "", location.pathname);
+        if (key) {
+          input.value = key;
+          clearError();
+          login(key);
+        }
+      }
     })();
   </script>
 </body>
