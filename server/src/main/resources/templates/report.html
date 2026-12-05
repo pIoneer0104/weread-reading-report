@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>我的阅读报告 · 阅读生物钟</title>
+  <title>我的阅读画像报告</title>
   <link rel="stylesheet" href="/site.css">
 </head>
 <body>
   <div class="wrap">
     <header class="topbar">
-      <a class="brand" href="/">阅读生物钟</a>
+      <a class="brand" href="/">阅读画像报告</a>
       <span class="nav">
         <a class="link" href="/share">分享卡片</a>
         <a class="link" href="/bind">切换账号</a>
@@ -25,13 +25,14 @@
     <section class="state hidden" id="error-state">
       <h2>报告没有生成成功</h2>
       <p id="error-text">请稍后再试。</p>
+      <button class="btn" id="sync-btn" style="display:none;">同步我的阅读数据</button>
       <a class="btn ghost" href="/bind">重新绑定 Key</a>
     </section>
 
     <main class="hidden" id="report"></main>
 
     <footer style="padding:40px 0 60px;font-size:12px;color:var(--muted);">
-      阅读生物钟 · 基于微信读书书架与阅读行为生成 · 所有数字均可回查原始数据
+      阅读画像报告 · 基于微信读书书架与阅读行为生成 · 所有数字均可回查原始数据
     </footer>
   </div>
 
@@ -84,7 +85,37 @@
       }).catch(function (err) {
         document.getElementById("loading").classList.add("hidden");
         document.getElementById("error-state").classList.remove("hidden");
-        document.getElementById("error-text").textContent = err.message || "网络异常，请稍后再试。";
+        var message = err.message || "网络异常，请稍后再试。";
+        document.getElementById("error-text").textContent = message;
+        if (message.indexOf("同步") >= 0) {
+          document.getElementById("sync-btn").style.display = "inline-block";
+        }
+      });
+
+      var syncBtn = document.getElementById("sync-btn");
+      syncBtn.addEventListener("click", function () {
+        syncBtn.disabled = true;
+        syncBtn.textContent = "正在同步，大约需要 30 秒…";
+        fetch("/api/sync/behavior", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token }
+        }).then(function (response) {
+          return response.json().catch(function () {
+            return { code: response.status, msg: "同步失败，请稍后再试。" };
+          });
+        }).then(function (body) {
+          if (body.code === 0) {
+            window.location.reload();
+            return;
+          }
+          syncBtn.disabled = false;
+          syncBtn.textContent = "重新同步";
+          document.getElementById("error-text").textContent = body.msg || "同步失败，请稍后再试。";
+        }).catch(function () {
+          syncBtn.disabled = false;
+          syncBtn.textContent = "重新同步";
+          document.getElementById("error-text").textContent = "同步失败，请检查网络后重试。";
+        });
       });
 
       function el(tag, className, text) {
@@ -147,7 +178,7 @@
 
       function cover(longform, agg, chapters) {
         var section = el("section", "cover");
-        section.appendChild(el("div", "kicker", "Reading Clock Report"));
+        section.appendChild(el("div", "kicker", "Reading Portrait Report Report"));
         section.appendChild(el("h1", null, nickname + "的阅读报告"));
 
         var motif = agg && agg.preference && agg.preference.motifSentence

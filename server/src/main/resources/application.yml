@@ -5,9 +5,9 @@ server:
 
 spring:
   application:
-    name: reading-clock-server
+    name: reading-report-server
   datasource:
-    url: "${DB_URL:jdbc:mysql://localhost:3306/reading_clock?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}"
+    url: "${DB_URL:jdbc:mysql://localhost:3306/reading_report?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}"
     username: ${DB_USERNAME:root}
     password: "${DB_PASSWORD:123456}"
     driver-class-name: com.mysql.cj.jdbc.Driver

@@ -11,11 +11,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.readingclock</groupId>
-    <artifactId>reading-clock-server</artifactId>
+    <groupId>com.readingreport</groupId>
+    <artifactId>reading-report-server</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>reading-clock-server</name>
-    <description>阅读生物钟 - 个人阅读行为分析后端</description>
+    <name>reading-report-server</name>
+    <description>阅读画像报告 - 个人阅读行为分析后端</description>
 
     <properties>
         <java.version>21</java.version>

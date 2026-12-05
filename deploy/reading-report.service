@@ -1,0 +1,16 @@
+[Unit]
+Description=Reading Portrait Report Server
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=reading
+WorkingDirectory=/opt/reading-report
+EnvironmentFile=/opt/reading-report/env
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/reading-report/app.jar
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target

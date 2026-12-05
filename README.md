@@ -1,4 +1,4 @@
-# 阅读生物钟
+# 阅读画像报告
 
 把微信读书的书架、阅读时长、时段分布和划线，整理成一份七章深度阅读报告：你偏爱什么、什么时候读、哪些书一直没打开，以及接下来该读哪几本。
 
@@ -62,10 +62,10 @@
 ## 目录结构
 
 ```
-reading-clock/
+reading-report/
 ├─ server/                 Spring Boot 服务
 │  └─ src/main/
-│     ├─ java/com/readingclock/
+│     ├─ java/com/readingreport/
 │     │  ├─ client/        微信读书 / DeepSeek 客户端
 │     │  ├─ controller/    页面与 API
 │     │  ├─ service/       同步、偏好、推荐、长文、分享
@@ -96,7 +96,7 @@ reading-clock/
 mysql -uroot -p < sql/schema.sql
 ```
 
-默认库名 `reading_clock`，连接信息可在 `server/src/main/resources/application.yml` 里用环境变量覆盖：`DB_URL`、`DB_USERNAME`、`DB_PASSWORD`。
+默认库名 `reading_report`，连接信息可在 `server/src/main/resources/application.yml` 里用环境变量覆盖：`DB_URL`、`DB_USERNAME`、`DB_PASSWORD`。
 
 ### 3. 配置 Key
 

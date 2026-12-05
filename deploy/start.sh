@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR=/opt/reading-clock
+APP_DIR=/opt/reading-report
 cd "$APP_DIR"
 
 if [ ! -f ./env ]; then

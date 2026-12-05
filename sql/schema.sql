@@ -1,12 +1,12 @@
--- 阅读生物钟 · 数据库初始化脚本
+-- 阅读画像报告 · 数据库初始化脚本
 -- 执行方式：mysql -uroot -p < schema.sql
 -- 说明：八张表（六张业务表 + 两张内容特征表），对应蓝图 v0.5 第 04 章
 
-CREATE DATABASE IF NOT EXISTS reading_clock
+CREATE DATABASE IF NOT EXISTS reading_report
   DEFAULT CHARACTER SET utf8mb4
   COLLATE utf8mb4_0900_ai_ci;
 
-USE reading_clock;
+USE reading_report;
 
 -- ---------------------------------------------------------------
 -- 1. 用户与凭证

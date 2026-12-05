@@ -23,9 +23,9 @@ sudo mysql
 ```
 
 ```sql
-CREATE DATABASE reading_clock DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE reading_report DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE USER 'reading'@'127.0.0.1' IDENTIFIED BY '换成强密码';
-GRANT ALL PRIVILEGES ON reading_clock.* TO 'reading'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON reading_report.* TO 'reading'@'127.0.0.1';
 FLUSH PRIVILEGES;
 EXIT;
 ```
@@ -47,16 +47,16 @@ mvn -f server/pom.xml -DskipTests package
 在服务器建目录并上传 jar：
 
 ```bash
-sudo mkdir -p /opt/reading-clock
+sudo mkdir -p /opt/reading-report
 sudo useradd -r -s /usr/sbin/nologin reading || true
-sudo chown -R reading:reading /opt/reading-clock
+sudo chown -R reading:reading /opt/reading-report
 ```
 
-把 `server/target/reading-clock-server-0.0.1-SNAPSHOT.jar` 上传为 `/opt/reading-clock/app.jar`，把 `deploy/env.example` 上传为 `/opt/reading-clock/env` 并填好：
+把 `server/target/reading-report-server-0.0.1-SNAPSHOT.jar` 上传为 `/opt/reading-report/app.jar`，把 `deploy/env.example` 上传为 `/opt/reading-report/env` 并填好：
 
 ```bash
-sudo nano /opt/reading-clock/env
-sudo chmod 600 /opt/reading-clock/env
+sudo nano /opt/reading-report/env
+sudo chmod 600 /opt/reading-report/env
 ```
 
 必填：`WEREAD_API_KEY`、`DEEPSEEK_API_KEY`、`AUTH_JWT_SECRET`、`AUTH_AES_KEY`、`DB_USERNAME`、`DB_PASSWORD`，并设置 `APP_ENV=prod`、`DEBUG_ENABLED=false`。若误开 `DEBUG_ENABLED=true` 而 `APP_ENV` 不是 `local`，服务会直接拒绝启动。
@@ -70,23 +70,23 @@ openssl rand -base64 32
 ## 5. 用 systemd 常驻
 
 ```bash
-sudo cp deploy/reading-clock.service /etc/systemd/system/
+sudo cp deploy/reading-report.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now reading-clock
-sudo systemctl status reading-clock
+sudo systemctl enable --now reading-report
+sudo systemctl status reading-report
 ```
 
 看日志：
 
 ```bash
-sudo journalctl -u reading-clock -f
+sudo journalctl -u reading-report -f
 ```
 
 ## 6. Nginx 反向代理
 
 ```bash
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/reading-clock
-sudo ln -s /etc/nginx/sites-available/reading-clock /etc/nginx/sites-enabled/
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/reading-report
+sudo ln -s /etc/nginx/sites-available/reading-report /etc/nginx/sites-enabled/
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
@@ -109,10 +109,10 @@ curl -I http://<IP>/
 - [ ] MySQL 只监听 `127.0.0.1`
 - [ ] 安全组只放行 22 / 80
 - [ ] `AUTH_JWT_SECRET`、`AUTH_AES_KEY` 是固定值，重启后 token 不会失效
-- [ ] 备份：`mysqldump reading_clock > backup.sql`
+- [ ] 备份：`mysqldump reading_report > backup.sql`
 
 ## 9. 常见问题
 
-- **502 Bad Gateway**：Java 没起来，先看 `journalctl -u reading-clock -n 100`。
+- **502 Bad Gateway**：Java 没起来，先看 `journalctl -u reading-report -n 100`。
 - **报告生成超时**：Nginx 的 `proxy_read_timeout` 已设 300s；若仍超时，检查 DeepSeek Key 与网络。
 - **Key 解密失败**：`AUTH_AES_KEY` 变了，旧密文无法解密，重新登录绑定一次即可。

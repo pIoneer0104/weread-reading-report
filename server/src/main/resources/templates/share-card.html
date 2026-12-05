@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex,nofollow">
-  <title th:text="${card.nickname} + '的阅读报告 · 阅读生物钟'">阅读报告 · 阅读生物钟</title>
+  <title th:text="${card.nickname} + '的阅读画像报告'">阅读画像报告</title>
   <link rel="stylesheet" href="/site.css">
 </head>
 <body class="share-body">
   <div class="share-stage">
     <article class="sharecard">
       <div class="sc-head">
-        <span class="sc-brand">阅读生物钟</span>
+        <span class="sc-brand">阅读画像报告</span>
         <span class="sc-date" th:text="${card.date}">2026.12.03</span>
       </div>
 
-      <div class="sc-kicker">Reading Clock · 阅读画像</div>
+      <div class="sc-kicker">Reading Portrait Report · 阅读画像</div>
       <h1 class="sc-title"><span th:text="${card.nickname}">你</span>的阅读报告</h1>
 
       <p class="sc-motif" th:text="${card.motifSentence}">在书页之间，找到自己的节奏。</p>
