@@ -4,6 +4,12 @@
 
 ![报告封面](docs/screenshots/report-cover.png)
 
+## 演示视频
+
+[▶ 观看 2 分钟演示视频](docs/demo.mp4)
+
+从绑定 Key、生成七章报告，到逐章浏览与分享卡片的完整流程。
+
 ## 功能
 
 - **偏好画像**：从视角、主题、基调、长度、母题、作者六个维度归纳阅读口味，并给出一句可解释的母题结论。
@@ -89,7 +95,7 @@ reading-report/
 ├─ sql/schema.sql          建库建表脚本
 ├─ scripts/                数据导出与特征抽取脚本
 ├─ deploy/                 部署物料（Nginx / systemd / env / 启停脚本）
-└─ docs/screenshots/       页面截图
+└─ docs/                   页面截图与演示视频
 ```
 
 ## 本地运行
@@ -183,4 +189,6 @@ curl -X POST http://localhost:8080/debug/sync-content
 
 ## 部署
 
-见 [deploy/README.md](deploy/README.md)。
+已上线：2 核 2G ECS（Ubuntu 22.04），Nginx 反向代理 + systemd 常驻。
+
+部署步骤与检查清单见 [deploy/README.md](deploy/README.md)。
