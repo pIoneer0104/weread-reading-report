@@ -176,7 +176,7 @@ public class ChapterFallbackService {
                 .append(index.finishedCount()).append(" 本，累计阅读 ")
                 .append(formatHours(index.totalSeconds())).append("。");
         if (priorConclusions != null && priorConclusions.size() > 1) {
-            sb.append("第二章给出的偏好结论是：").append(priorConclusions.get(1)).append("。");
+            sb.append("偏好章给出的结论是：").append(priorConclusions.get(1)).append("。");
         }
         List<FactRefService.BookFact> candidates = index.shortStay().stream()
                 .sorted(Comparator.comparing(FactRefService.BookFact::shelfAt).reversed())

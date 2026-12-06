@@ -232,6 +232,9 @@
           ? "这份报告从书架、阅读时长、时段分布、偏好时间线和推荐五个角度，解释你为什么反复回到「" + motif + "」。"
           : "这份报告从书架、阅读时长、时段分布、偏好时间线和推荐五个角度，还原你的阅读习惯。";
         section.appendChild(el("p", "sub", sub));
+        if (longform.thesis) {
+          section.appendChild(el("p", "thesis", longform.thesis));
+        }
 
         var meta = el("div", "meta");
         function metaItem(label, value) {

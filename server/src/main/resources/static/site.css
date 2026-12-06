@@ -295,6 +295,17 @@ h1 {
   line-height: 1.9;
 }
 
+.cover .thesis {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 2;
+  color: var(--ink);
+  max-width: 640px;
+  margin: 0 0 26px;
+  padding: 14px 0 14px 18px;
+  border-left: 2px solid var(--rule);
+}
+
 .cover .meta {
   display: flex;
   flex-wrap: wrap;

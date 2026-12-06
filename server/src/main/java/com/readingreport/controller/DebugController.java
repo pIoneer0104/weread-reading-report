@@ -506,7 +506,7 @@ public class DebugController {
             FactRefService.FactIndex index = factRefService.build(devUser.getId());
             List<FactRefService.Observation> paragraphs =
                     request == null || request.paragraphs() == null ? List.of() : request.paragraphs();
-            FactRefService.FilterResult result = factRefService.filter(index, paragraphs);
+            FactRefService.FilterResult result = factRefService.filter(index, "debug", paragraphs);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("total", paragraphs.size());
             body.put("keptCount", result.kept().size());

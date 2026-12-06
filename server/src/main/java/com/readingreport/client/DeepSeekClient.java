@@ -51,7 +51,7 @@ public class DeepSeekClient {
     }
 
     public Completion chat(String systemPrompt, String userPrompt, String apiKey, double temperature) {
-        return chat(restClient, systemPrompt, userPrompt, apiKey, temperature);
+        return chat(restClient, systemPrompt, userPrompt, apiKey, temperature, false);
     }
 
     /** 单章生成用短超时，超时由调用方降级到模板，避免整篇报告卡住 */
@@ -60,11 +60,20 @@ public class DeepSeekClient {
         RestClient client = readTimeoutSeconds > 0
                 ? timedClients.computeIfAbsent(readTimeoutSeconds, this::buildClient)
                 : restClient;
-        return chat(client, systemPrompt, userPrompt, apiKey, temperature);
+        return chat(client, systemPrompt, userPrompt, apiKey, temperature, false);
+    }
+
+    /** 强制 JSON 输出：结构化章节必须走这里，否则模型容易返回散文，绕过引用与风格校验 */
+    public Completion chatJson(String systemPrompt, String userPrompt, String apiKey, double temperature,
+                               int readTimeoutSeconds) {
+        RestClient client = readTimeoutSeconds > 0
+                ? timedClients.computeIfAbsent(readTimeoutSeconds, this::buildClient)
+                : restClient;
+        return chat(client, systemPrompt, userPrompt, apiKey, temperature, true);
     }
 
     private Completion chat(RestClient client, String systemPrompt, String userPrompt, String apiKey,
-                            double temperature) {
+                            double temperature, boolean jsonMode) {
         String key = (apiKey == null || apiKey.isBlank()) ? properties.getApiKey() : apiKey;
         if (key == null || key.isBlank()) {
             throw new IllegalStateException("未配置 DeepSeek API Key，请设置环境变量 DEEPSEEK_API_KEY");
@@ -79,6 +88,9 @@ public class DeepSeekClient {
         body.put("temperature", temperature);
         body.put("max_tokens", properties.getMaxTokens());
         body.put("stream", false);
+        if (jsonMode) {
+            body.put("response_format", Map.of("type", "json_object"));
+        }
 
         long start = System.currentTimeMillis();
         try {
