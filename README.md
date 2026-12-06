@@ -2,7 +2,7 @@
 
 把微信读书的书架、阅读时长、时段分布和划线，整理成一份七章深度阅读报告：你偏爱什么、什么时候读、哪些书一直没打开，以及接下来该读哪几本。
 
-![报告桌面端](docs/screenshots/report-desktop.png)
+![报告封面](docs/screenshots/report-cover.png)
 
 ## 功能
 
@@ -16,13 +16,24 @@
 
 ## 截图
 
-| 偏好画像 | 书架分层 | 推荐 |
-| --- | --- | --- |
-| ![偏好](docs/screenshots/report-preference.png) | ![书架](docs/screenshots/report-shelf.png) | ![推荐](docs/screenshots/report-recommend.png) |
+| 书架总览 | 阅读偏好画像 | 偏好时间线 | 阅读时间点 |
+| --- | --- | --- | --- |
+| ![总览](docs/screenshots/report-overview.png) | ![偏好](docs/screenshots/report-preference.png) | ![时间线](docs/screenshots/report-timeline.png) | ![时间点](docs/screenshots/report-clock.png) |
 
-| 阅读时间点 | 分享卡片 | 移动端 |
-| --- | --- | --- |
-| ![时间点](docs/screenshots/report-clock.png) | ![分享](docs/screenshots/share-card.png) | ![移动端](docs/screenshots/report-mobile.png) |
+| 书架的两层 | 精细推荐 | 结语 | 移动端 |
+| --- | --- | --- | --- |
+| ![书架](docs/screenshots/report-shelf.png) | ![推荐](docs/screenshots/report-recommend.png) | ![结语](docs/screenshots/report-closing.png) | ![移动端](docs/screenshots/report-mobile.png) |
+
+分享卡片只暴露昵称、统计、母题与三本推荐，不包含笔记和完整正文：
+
+![分享卡片](docs/screenshots/share-card.png)
+
+<details>
+<summary>展开完整长页截图</summary>
+
+![完整报告](docs/screenshots/report-desktop.png)
+
+</details>
 
 ## 架构
 
@@ -169,7 +180,6 @@ curl -X POST http://localhost:8080/debug/sync-content
 - 本机未装 Redis，报告缓存与限流先用「内存 + 数据库」兜底；分享短码已改为随机串，不依赖 Redis 发号。
 - 站外检索结果来自微信读书书城，打开前仍需二次确认库存。
 - 书籍特征依赖模型抽取，模型对短篇集与长篇的边界偶尔会判错，已用 `length_type` 作为权威字段回填。
-- 公网部署与手机流量验收待服务器就绪后执行。
 
 ## 部署
 
