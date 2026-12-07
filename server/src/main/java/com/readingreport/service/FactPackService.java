@@ -408,7 +408,7 @@ public class FactPackService {
         List<PreferTime> top = new ArrayList<>(hours);
         top.sort(Comparator.comparingInt((PreferTime h) -> nz(h.getSeconds())).reversed());
 
-        sb.append("【B. 阅读时段分布（北京时间，累计口径）】\n");
+        sb.append("【B. 阅读时段构成（北京时间，累计口径）】\n");
         sb.append("全天累计 ").append(formatHours(total)).append("（factRef A.totalHours）；各时段累计时长从多到少：\n");
         int shown = 0;
         for (PreferTime hour : top) {
@@ -798,6 +798,12 @@ public class FactPackService {
     /** 时间派生特征只给时间线章：把时间戳换算成可推理的间隔、速度与完成率 */
     private void appendTimeCore(StringBuilder sb, TimeDerivedFeatures.Result time) {
         sb.append("【E. 时间派生特征（由加入、读完、最近阅读时间戳计算，不是接口原值）】\n");
+        sb.append("引用纪律：下面每行常含同一组数据的多个分档或指标。正文只挑最能说明形态的那一个引用，")
+                .append("其余分档不要报数，改用「其余几乎没有」「中间地带为零」「各档差别不大」这类定性说法；")
+                .append("同一段不要既报分档又报一个概括值。\n");
+        sb.append("白话口径：正文不要出现「中位」「间隔」「完成率」「占比」这些词，换成日常说法。")
+                .append("例如「中位间隔 6 天」说成「大约每隔六天」，「中位 0 天」说成「基本都是当天」，")
+                .append("「完成率 57%」说成「读掉了一半多」。\n");
         if (time.lagSamples() > 0) {
             sb.append("加入→读完：有完整起止时间的 ").append(time.lagSamples())
                     .append(" 本，中位 ").append(time.lagMedianDays()).append(" 天（factRef E.lag.median）。")
@@ -805,7 +811,8 @@ public class FactPackService {
                     .append("1 到 7 天 ").append(time.withinWeek()).append(" 本（E.lag.week），")
                     .append("8 到 30 天 ").append(time.withinMonth()).append(" 本（E.lag.month），")
                     .append("31 到 90 天 ").append(time.withinQuarter()).append(" 本（E.lag.quarter），")
-                    .append("超过 90 天 ").append(time.longer()).append(" 本（E.lag.longer）。\n");
+                    .append("超过 90 天 ").append(time.longer()).append(" 本（E.lag.longer）。")
+                    .append("（五个分档只挑一个引用，其余不要逐个报数。）\n");
         }
         if (time.shortN() + time.mediumN() + time.longN() > 0) {
             sb.append("按书长看读完耗时：");
@@ -825,7 +832,7 @@ public class FactPackService {
                 sb.setLength(sb.length() - 1);
                 sb.append('。');
             }
-            sb.append('\n');
+            sb.append("（三档耗时接近时，正文写「不论篇幅长短」即可，不要逐档报本数。）\n");
         }
         if (time.speedSamples() > 0) {
             sb.append("阅读速度：").append(time.speedSamples())
@@ -834,6 +841,7 @@ public class FactPackService {
         }
         if (!time.batches().isEmpty()) {
             sb.append("加入批次完成率（当月加入 3 本及以上的批次，按加入量取前 6 个）：\n");
+            sb.append("（每批只挑加入量或完成率其中一个引用，不要把加入、读完、完成率三个数一起写进一句；正文不要写「完成率」，说成「读掉了一半多」「一本没动」这类说法。）\n");
             for (TimeDerivedFeatures.Batch batch : time.batches()) {
                 sb.append("- ").append(batch.month()).append(" 加入 ").append(batch.total())
                         .append(" 本、读完 ").append(batch.finished()).append(" 本、完成率 ")
@@ -845,7 +853,8 @@ public class FactPackService {
             sb.append("读完节奏：相邻两个读完日的中位间隔 ").append(time.cadenceMedianGap())
                     .append(" 天（E.cadence.medianGap），最长 ").append(time.cadenceMaxGap())
                     .append(" 天（E.cadence.maxGap），同一天读完 2 本及以上的有 ")
-                    .append(time.multiFinishDays()).append(" 天（E.cadence.multiFinishDays）。\n");
+                    .append(time.multiFinishDays()).append(" 天（E.cadence.multiFinishDays）。")
+                    .append("（三个指标只挑一个说，其余改成「偶尔」「极少」这类定性说法。）\n");
         }
         sb.append("以上都是派生值，正文引用时必须使用 factRef 对应的数字，不要自己重新计算。\n\n");
     }
@@ -857,12 +866,12 @@ public class FactPackService {
         sb.append("【E. 时段集中度】\n");
         sb.append("最集中的 1 个小时占全天 ").append(formatPercent(time.top1Share()))
                 .append("（E.hour.top1），最集中的 3 个小时合计 ").append(formatPercent(time.top3Share()))
-                .append("（E.hour.top3）。\n");
+                .append("（E.hour.top3）。这两个数只引用一个，另一个改成「其余时段更分散」这类说法；正文不要写「占比」，说成「占了大半」「只剩一成」这类日常说法。\n");
         sb.append("上午 6 到 12 点 ").append(formatPercent(time.morningShare()))
                 .append("（E.hour.morning），下午 12 到 18 点 ").append(formatPercent(time.afternoonShare()))
                 .append("（E.hour.afternoon），晚上 18 到 23 点 ").append(formatPercent(time.eveningShare()))
                 .append("（E.hour.evening），深夜 23 到 6 点 ").append(formatPercent(time.lateNightShare()))
-                .append("（E.hour.lateNight）。\n\n");
+                .append("（E.hour.lateNight）。四段只挑一段或两段引用，其余用「几乎没有」「不多」概括，不要排成时段表。\n\n");
     }
 
     /** 收尾章需要知道没读完的书停了多久，才能给出具体的重新开始动作 */
@@ -874,7 +883,8 @@ public class FactPackService {
         sb.append("打开过但没读完的书 ").append(time.staleSamples()).append(" 本，距最近一次阅读的中位天数 ")
                 .append(time.staleMedianDays()).append(" 天（E.stale.medianDays）；超过 90 天没碰 ")
                 .append(time.staleOver90()).append(" 本（E.stale.over90），超过 180 天 ")
-                .append(time.staleOver180()).append(" 本（E.stale.over180）。\n\n");
+                .append(time.staleOver180()).append(" 本（E.stale.over180）。")
+                .append("（正文不要写「中位天数」，说成「大多两个多月没翻」；中位天数和两个「超过多少天」只挑一个引用，其余用「多数」「个别」概括。）\n\n");
     }
 
     /** 总览章：书架积累的时间跨度，用来判断收藏是长期行为还是短期集中 */
@@ -890,7 +900,8 @@ public class FactPackService {
                 .append(age.months()).append(" 个月（E.age.months）。\n");
         sb.append("最近 90 天加入 ").append(age.last90()).append(" 本（E.age.last90），最近 30 天加入 ")
                 .append(age.last30()).append(" 本（E.age.last30）。\n");
-        sb.append("这些只用来解释书架是慢慢积累还是短期集中收藏，不要单独罗列月份。\n\n");
+        sb.append("这些只用来解释书架是慢慢积累还是短期集中收藏，不要单独罗列月份。")
+                .append("（正文不要写「中位」，说成「大多放了快一年」这类说法。）\n\n");
     }
 
     /** 偏好章：读完行为的时间集中度，用来判断口味是长期稳定还是阶段性集中 */
@@ -905,7 +916,8 @@ public class FactPackService {
                 .append(formatPercent(window.top3Share())).append("（E.finish.top3Share）。\n");
         sb.append("最近 180 天读完 ").append(window.last180()).append(" 本（E.finish.last180），距最近一次读完中位 ")
                 .append(window.medianAgoDays()).append(" 天（E.finish.medianAgoDays）。\n");
-        sb.append("这些只用来判断口味是长期稳定还是阶段性集中，不要写成时间线叙事，也不要提加入时间。\n\n");
+        sb.append("这些只用来判断口味是长期稳定还是阶段性集中，不要写成时间线叙事，也不要提加入时间。")
+                .append("（正文不要写「中位」和「占比」，说成「大多集中在某几个月」「一半左右」这类说法。）\n\n");
     }
 
     /** 书架章：打开过书籍的时间新鲜度，用来区分「当前入口」和「理想自我」 */
@@ -917,8 +929,10 @@ public class FactPackService {
         sb.append("【E. 打开过的时间新鲜度】\n");
         sb.append("打开过的书 ").append(recency.samples()).append(" 本，距最近一次阅读中位 ")
                 .append(recency.medianAgoDays()).append(" 天（E.recency.medianAgoDays），最近 30 天打开过 ")
-                .append(recency.last30()).append(" 本（E.recency.last30）。\n");
-        sb.append("这些只用来区分「当前还在读的入口」和「长期没打开的旧书」，不要复述读完时间。\n\n");
+                .append(recency.last30()).append(" 本（E.recency.last30）。")
+                .append("（中位天数和最近 30 天打开数只挑一个引用，另一个用「少数还在翻」这类说法概括。）\n");
+        sb.append("这些只用来区分「当前还在读的入口」和「长期没打开的旧书」，不要复述读完时间。")
+                .append("（正文不要写「中位」，说成「大多快一年没碰」这类说法；中位天数和最近 30 天打开数只挑一个引用。）\n\n");
     }
 
     /** 推荐章：按当前速度估算读完所需时间，判断推荐是否现实 */
@@ -931,7 +945,8 @@ public class FactPackService {
         sb.append("日均阅读 ").append(pace.avgMinutes()).append(" 分钟（E.pace.avgMinutes），每万字中位 ")
                 .append(formatDecimal(time.hoursPer10k())).append(" 小时（E.pace.hoursPer10k），按这个速度一本 20 万字的书大约要 ")
                 .append(pace.daysFor200k()).append(" 天读完（E.pace.daysFor200k）。\n");
-        sb.append("这些只用来判断推荐的书读不读得完，不要复述累计时长或阅读天数。\n\n");
+        sb.append("这些只用来判断推荐的书读不读得完，不要复述累计时长或阅读天数。")
+                .append("（正文不要写「日均」「中位」，说成「平均一天读四十来分钟」「每万字大概花多少时间」这类说法。）\n\n");
     }
 
     private static String formatPercent(double value) {

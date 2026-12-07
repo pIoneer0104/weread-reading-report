@@ -54,13 +54,15 @@ public class LongformReportService {
 
     private static final String REPORT_TYPE = "longform";
     /** 提示词改版后升版本号，让缓存自然失效；老报告仍按旧哈希保留。 */
-    private static final String PROMPT_VERSION = "longform-v29";
+    private static final String PROMPT_VERSION = "longform-v33";
     /** 单次生成最多带入的书，避免大书架把提示词顶爆 */
     private static final int MAX_BOOKS = 80;
     /** 单章对比句式上限：按句子计数，一个「不是 A 而是 B」只算一处。两处是自然行文的极限，再多就成了模板 */
     private static final int MAX_CONTRAST = 2;
     /** 单章成对排比上限：一个……一个……、要么……要么……、都……都…… 这类对仗最多留一处 */
     private static final int MAX_PARALLEL = 1;
+    /** 单章「数据清单句」上限：一句话里并排 3 个及以上带单位数字就算一处，超过就重写 */
+    private static final int MAX_NUMBER_LIST = 1;
     /** 前文已重点展开的书最多带 40 本，既保证避让覆盖，又不至于把提示词撑爆 */
     private static final int MAX_USED_BOOKS = 40;
     /** 这些章节的书目避让要硬校验，命中就重写；时间线章只允许避开偏好章已展开的书 */
@@ -124,15 +126,15 @@ public class LongformReportService {
             - continuity：一句话说明这一章承接上一章的什么结论、又给下一章留下什么，并且要点明它为主线的哪一部分提供了证据；只描述关系，不要写具体数字和统计
 
             各章的数据边界，points 不要越界：
-            - overview：只讲书架规模、完成率、打开率、累计时长、笔记和书签总量。
-            - preference：只讲书目和内容特征，不要讲时间分布，也不要写口味随时间迁移，迁移放到 timeline。
-            - timeline：只讲加入和读完的月份分布、换版、重复作者。
-            - clock：只讲一天里的时段分布、峰值窗口、有记录的天数和日均时长，不要讲笔记、书签、听书时长。
+            - overview：只讲书架规模、读完的比例、打开过的比例、累计时长、笔记和书签总量。
+            - preference：只讲书目和内容特征，不要讲时间跨度，也不要写口味随时间迁移，迁移放到 timeline。
+            - timeline：只讲加入和读完集中在哪些月份、换版、重复作者。
+            - clock：只讲一天里哪些时段读得多、峰值窗口、有记录的天数和平均每天读多久，不要讲笔记、书签、听书时长。
             - shelf：只讲未打开的书如何分层，不要复述已读完的书单。
             - recommend：只讲推荐哪些书、为什么，不要复述前文的统计。
-            - closing：只给下一步的行动建议，可以点名还没读完的书，并结合它们停了多久来判断续读还是放下；不要复述书架规模、累计时长、打开率这类全局统计。
+            - closing：只给下一步的行动建议，可以点名还没读完的书，并结合它们停了多久来判断续读还是放下；不要复述书架规模、累计时长、打开过的比例这类全局统计。
 
-            所有 points 和 continuity 都用方向性表述，例如「书架规模与完成率」「时段峰值与空窗」「未打开的书如何分层」，不要写成「共 60 本」「日均 30 分钟」「停在 5%%」这种带数字的句子。
+            所有 points 和 continuity 都用方向性表述，例如「书架规模与读完比例」「读得最多的时段与空档」「未打开的书如何分层」，不要写成「共 60 本」「平均每天 30 分钟」「停在 5%%」这种带数字的句子。
 
             各章书目边界：preference 只用已读完的书，timeline 只做时间角度、不展开书目内容，shelf 和 recommend 只用从未打开的书，closing 只用还没读完的书。相邻章节不要围绕同一批书展开。
 
@@ -198,6 +200,8 @@ public class LongformReportService {
             13. 不要写「最大」「最小」「最多」「最少」「唯一」「全都」这类排名或绝对判断，除非事实包明确给出了排名或极值。不确定时就只陈述这一项自己的数据，不要拿它和别的书比大小。
             14. 不要写「样本不足」「不足以支撑」这类自我否定的收尾，把观察到的差异直接说出来即可。
             15. 全篇主线只作为选材依据：本章挑的书和数字要能支撑主线，但不要在每段开头复述主线原句，全章最多在开头或结尾回扣一次。
+            16. 严禁把数字排成清单。同一句最多两个带单位的数字（本、章、万字、小时、分钟、天、%），同一段最多两个；不要写「77 本、33 本、19 本」「29%、8%、57%」这种把同类数字并排的句子。分桶数据（按篇幅、按天数、按月份分档）不要逐档报数，只报一个档位或一个概括值，其余写成「其余几乎没有」「中间地带为零」「各档差别不大」。一句里出现三个以上带单位的数字，就把它拆成两三句，每句只带一个数字。需要表达多少时，用「多数」「过半」「接近一半」「少数」「个别」「几乎全部」代替精确数字，只在 factRef 对应的关键处保留一个数字，并说明它意味着什么。宁可少写一个数字，也不要让句子变成数据报表。
+            17. 不用统计术语。正文里不能出现「中位」「中位数」「分位数」「间隔」「占比」「分布」「分桶」「样本」「均值」「方差」「相关性」「完成率」「同比」「环比」这些词，要翻成日常说法：中位间隔 6 天→大约每隔六天；中位 352 天→大多放了快一年；完成率 57%→读掉了一半多；占比 57.2%→占了大半；日均 42 分钟→平均一天读四十来分钟。数字可以保留，术语必须换掉。
             """;
 
     private final FactPackService factPackService;
@@ -611,7 +615,7 @@ public class LongformReportService {
         List<FactRefService.Observation> repairDraft = null;
         String repairIssues = null;
 
-        for (int attempt = 1; attempt <= 5; attempt++) {
+        for (int attempt = 1; attempt <= 6; attempt++) {
             attempts = attempt;
             String prompt = repairMode && repairDraft != null
                     ? buildRepairPrompt(repairDraft, repairIssues)
@@ -652,6 +656,7 @@ public class LongformReportService {
                     && filtered.kept().size() * 2 >= paragraphs.size();
             int contrasts = contrastCount(filtered.content());
             int parallels = parallelCount(filtered.content());
+            int numberLists = numberListCount(filtered.content());
             List<String> avoidHits = HARD_AVOID_CHAPTERS.contains(current.key())
                     ? avoidBookHits(filtered.content(), avoidBooks)
                     : List.of();
@@ -661,19 +666,23 @@ public class LongformReportService {
             List<String> titleHits = titleViolations(filtered.content(), allowedTitles);
             int titleCount = distinctTitleCount(filtered.content());
             List<String> bannedHits = bannedPhraseHits(filtered.content());
+            List<String> techHits = technicalTermHits(filtered.content());
             boolean styleOk = contrasts <= MAX_CONTRAST && parallels <= MAX_PARALLEL
+                    && numberLists <= MAX_NUMBER_LIST
                     && !hasChapterReference(filtered.content())
                     && avoidHits.isEmpty() && readMentions <= MAX_READ_MENTIONS
-                    && titleHits.isEmpty() && titleCount <= titleLimit && bannedHits.isEmpty();
+                    && titleHits.isEmpty() && titleCount <= titleLimit && bannedHits.isEmpty()
+                    && techHits.isEmpty();
             ReportValidator.ValidationResult check =
                     reportValidator.validate(userId, filtered.content());
             log.info("章节校验 reportId={} chapter={} attempt={} kept={}/{} enough={} fact={} style={} "
-                            + "contrast={}/{} parallel={}/{} titles={}/{} avoid={} read={} badTitles={} "
-                            + "chapterRef={} banned={}",
+                            + "contrast={}/{} parallel={}/{} numList={}/{} titles={}/{} avoid={} read={} badTitles={} "
+                            + "chapterRef={} banned={} tech={} drop={}",
                     reportId, current.key(), attempt, filtered.kept().size(), paragraphs.size(), enough,
                     check.passed(), styleOk, contrasts, MAX_CONTRAST, parallels, MAX_PARALLEL,
+                    numberLists, MAX_NUMBER_LIST,
                     titleCount, titleLimit, avoidHits.size(), readMentions, titleHits.size(),
-                    hasChapterReference(filtered.content()), bannedHits.size());
+                    hasChapterReference(filtered.content()), bannedHits.size(), techHits.size(), dropReasons);
             if (enough && check.passed() && styleOk) {
                 content = filtered.content();
                 status = "done";
@@ -705,6 +714,16 @@ public class LongformReportService {
                     fb.append("  需要改写的句子：").append(sample).append('\n');
                 }
             }
+            if (numberLists > MAX_NUMBER_LIST) {
+                fb.append("- 数据清单句出现 ").append(numberLists)
+                        .append(" 处，最多允许 ").append(MAX_NUMBER_LIST)
+                        .append(" 处。一句话里超过两个带单位的数字，就把它拆成两三句，每句只带一个数字；")
+                        .append("分桶数据（按篇幅、按天数、按月份的分档）不要逐档报数，只报一个档位或中位数，")
+                        .append("其余写成「其余几乎没有」「中间地带为零」「各档差别不大」这类定性说法。\n");
+                for (String sample : numberListSamples(filtered.content(), 2)) {
+                    fb.append("  需要改写的句子：").append(sample).append('\n');
+                }
+            }
             if (hasChapterReference(filtered.content())) {
                 fb.append("- 正文里出现了「上一章」「下一章」「第 X 章」这类指代，请改成直接复述结论，不要提章节编号，也不要预告后文。\n");
             }
@@ -731,14 +750,19 @@ public class LongformReportService {
                 fb.append("- 正文里出现了这些模板化提示语：").append(String.join("、", bannedHits))
                         .append("。请删掉提示语，直接陈述内容。\n");
             }
+            if (!techHits.isEmpty()) {
+                fb.append("- 正文里出现了统计术语：").append(String.join("、", techHits))
+                        .append("。请换成日常说法：中位间隔→大约每隔几天，中位 352 天→大多放了快一年，")
+                        .append("完成率→读掉了几成，占比→占了大半，日均→平均一天读多久。数字可以保留，这些词不能留。\n");
+            }
             filtered.dropped().stream().limit(5)
                     .forEach(d -> fb.append("- ").append(d.reason()).append("：")
                             .append(shorten(d.text(), 30)).append('\n'));
             check.issues().forEach(issue -> fb.append("- ").append(issue).append('\n'));
             feedback = fb.toString();
 
-            // 事实已对齐、只剩文风不达标时，从第 4 次起改成在原稿上做风格修订，比整章重写更容易收敛
-            if (attempt >= 3 && enough && check.passed() && !styleOk && !filtered.kept().isEmpty()) {
+            // 事实已对齐、只剩文风不达标时，从第 3 次起改成在原稿上做风格修订，比整章重写更容易收敛
+            if (attempt >= 2 && enough && check.passed() && !styleOk && !filtered.kept().isEmpty()) {
                 repairMode = true;
                 repairDraft = filtered.kept();
                 repairIssues = fb.toString();
@@ -793,12 +817,25 @@ public class LongformReportService {
                     + "只从书架停留时长、加入时间、是否打开这些角度，用本章事实包里的未打开书给出新的证据。\n";
         }
         recall += avoidBooksBlock(current.key(), avoidBooks);
-        String prompt = CHAPTER_PROMPT.formatted(factPack, catalog, buildOutlineText(outline),
+        String prompt = CHAPTER_PROMPT.formatted(factPack, catalog, plainOutlineText(buildOutlineText(outline)),
                 thesis == null ? "" : thesis, priorText,
-                chapterIndex + 1, current.title(), String.join("\n", current.points()),
-                safeContinuity(current.continuity()),
+                chapterIndex + 1, current.title(), plainOutlineText(String.join("\n", current.points())),
+                plainOutlineText(safeContinuity(current.continuity())),
                 recall, paragraphGuide(current.key()));
         return prompt + CHAPTER_STYLE_PROMPT + chapterExtra(current.key());
+    }
+
+    /** 大纲里的统计口径先翻成日常说法，避免逐章写作时被原样带进正文 */
+    private static String plainOutlineText(String text) {
+        if (text == null || text.isBlank()) {
+            return text == null ? "" : text;
+        }
+        return text.replace("中位数", "多数")
+                .replace("中位", "多数")
+                .replace("分布", "构成")
+                .replace("间隔", "相隔")
+                .replace("占比", "比重")
+                .replace("完成率", "读完比例");
     }
 
     /** 第 4 次生成只在原稿上修文风：保留每段事实与 factRef，不重新取材 */
@@ -816,10 +853,12 @@ public class LongformReportService {
         return """
                 下面是一章已经写好的正文，每段都带原始 factRef。现在只做文风修订，不要重写事实。
                 必须遵守：
-                1. 保留每段的事实、数字和 factRef 的对应关系；不要改数字，不要新增事实包里没有的书，也不要把书名换成别的书。
+                1. 保留每段的 factRef 和它对应的那个数字，其余并排的数字可以删掉或改成「多数」「过半」「少数」这类定性说法；一句话里有三个以上带单位的数字，就拆成两三句，每句只带一个数字；分桶数据（按篇幅、按天数、按月份分档）只留一个档位或一个概括值，其余写成「其余几乎没有」「各档差别不大」。不要新增事实包里没有的书，也不要把书名换成别的书。
                 2. 逐条修正下面列出的问题：改完后全章不能出现成对排比，对比句式最多两处，书名数量压到上限以内，不要出现章节指代。
                    删掉「有意思的是」「值得单独说」「更能说明」「反常识的地方在于」这类提示语，直接把内容说出来。
                    成对排比的判定：同一句里两个分句用同一套结构并排，例如「有的……有的……」「要么……要么……」「都……都……」「X 是 A，Y 是 B」。遇到就拆成两句独立的话。
+                   对比句式超过两处时，把多余的「不是 A，是 B」「不是 A，而是 B」直接改成一句正面陈述，只保留结论，不再带「不是」。
+                   统计术语一律换成日常说法：中位、中位数、间隔、占比、分布、分桶、样本、均值、完成率都不能留，改成「大多」「大约每隔几天」「占了大半」「读掉了几成」。
                 3. 书名超上限时，删掉那些只是罗列、没有展开的书：某段只讲一本要删的书，就删掉整段；一段里有多本书，删掉多余书名，factRef 保留该段主书。同一本书不要在两段里重复展开。
                 4. 只输出 JSON，不要 markdown 代码块：{"paragraphs":[{"text":"...","factRef":"..."}]}。
                    可以合并或精简段落；保留下来的段落，factRef 必须沿用原稿对应段落的值。
@@ -990,19 +1029,19 @@ public class LongformReportService {
     private static String paragraphGuide(String chapterKey) {
         return switch (chapterKey) {
             case "closing" -> "3 到 6 段";
-            case "overview" -> "4 到 6 段";
+            case "overview" -> "4 段，每段都要有一个数字";
             default -> "4 到 9 段";
         };
     }
 
     private static String chapterExtra(String chapterKey) {
         return switch (chapterKey) {
-            case "overview" -> "\n本章补充：总览章只写统计，不要点名任何书名；至少写出一个统计之间的反差。事实包里的「书架积累的时间特征」是本章的时间输入：先判断这些书是长期慢慢攒起来的，还是最近一两年集中囤起来的，再拿这个判断解释「收藏多、读完少」到底是口味挑剔，还是收藏习惯跑在了阅读习惯前面。时间数字只在支撑判断时出现一次，不要单独罗列书龄、跨度或近 90 天新增。\n";
-            case "preference" -> "\n本章补充：偏好章只能点名已读完的书，全章点名的书不超过 10 本，只挑 3 到 4 本写完、写透，其余最多一句带过；同名多版本的书留给时间线章，本章不要提；不要逐本罗列字数与章数，也不要按年份、批次或读完时间把书排开。类别分布以事实包里的「读完书籍的类别分布」全量计数为准，代表书清单只是抽样，不要因为清单里缺了某类就写「某类没有位置」这类全称否定。整章「不是……」这类否定对比最多用两处，其余一律改成正面陈述。事实包里的「读完行为的时间集中度」是本章的时间输入：先判断这个人的口味是长期稳定，还是被某一段时期集中塑造的，再用它解释为什么读完了这几类、没读完那几类。时间只作为判断依据，不要写成时间线，也不要罗列跨度、占比或最近 180 天读完数。\n";
-            case "timeline" -> "\n本章补充：时间线章只从加入批次、读完节奏、换版、重复作者数量这些时间角度写，全章点名的书不超过 10 本，只挑 3 到 4 本展开时间上的意义，其余用「几本」「一批」概括，不要逐本列书名；提重复作者时写「他的 4 本里」，不要把同一作者的多本书名逐一列出。可以引用加入→读完的中位间隔、按书长的耗时、每万字阅读速度、批次完成率和读完节奏这些派生特征，把时间戳讲成判断：这个人是一时兴起就当天读完，还是慢慢磨；是集中补课，还是长期匀速。每个时间特征都要落到一个判断上，不要只把间隔、速度、批次完成率报一遍。不要复述书的简介、字数、阅读进度或内容主题，这些属于偏好章。月份节奏不要用排比句罗列。\n";
+            case "overview" -> "\n本章补充：总览章只写统计，不要点名任何书名，引用书名的段落会被整段丢弃；至少写出一个统计之间的反差。每一段都必须挂一个 A. 开头的 factRef 或书龄类 factRef，并在正文里写出对应数字，没有数字的纯判断段同样会被丢弃。事实包里的「书架积累的时间特征」是本章的时间输入：先判断这些书是长期慢慢攒起来的，还是最近一两年集中囤起来的，再拿这个判断解释「收藏多、读完少」到底是口味挑剔，还是收藏习惯跑在了阅读习惯前面。时间数字只在支撑判断时出现一次，不要单独罗列书龄、跨度或近 90 天新增。\n";
+            case "preference" -> "\n本章补充：偏好章只能点名已读完的书，全章点名的书不超过 10 本，只挑 3 到 4 本写完、写透，其余最多一句带过；同名多版本的书留给时间线章，本章不要提；不要逐本罗列字数与章数，也不要按年份、批次或读完时间把书排开。类别构成以事实包里的「读完书籍的类别构成」全量计数为准，代表书清单只是抽样，不要因为清单里缺了某类就写「某类没有位置」这类全称否定。整章「不是……」这类否定对比最多用两处，其余一律改成正面陈述。事实包里的「读完行为的时间集中度」是本章的时间输入：先判断这个人的口味是长期稳定，还是被某一段时期集中塑造的，再用它解释为什么读完了这几类、没读完那几类。时间只作为判断依据，不要写成时间线，也不要罗列跨度、各段占多少或最近 180 天读完数。\n";
+            case "timeline" -> "\n本章补充：时间线章只从加入批次、读完节奏、换版、重复作者数量这些时间角度写，全章点名的书不超过 10 本，只挑 3 到 4 本展开时间上的意义，其余用「几本」「一批」概括，不要逐本列书名；提重复作者时写「他的 4 本里」，不要把同一作者的多本书名逐一列出。可以引用加入→读完大多隔了多久、按书长的耗时、每万字阅读速度、每月加入的书读掉了多少和读完节奏这些派生特征，把时间戳讲成判断：这个人是一时兴起就当天读完，还是慢慢磨；是集中补课，还是长期匀速。每个时间特征都要落到一个判断上，不要只把隔了几天、读得多快、读掉几成报一遍。不要复述书的简介、字数、阅读进度或内容主题，这些属于偏好章。月份节奏不要用排比句罗列。\n";
             case "shelf" -> "\n本章补充：书架章只能点从未打开的书，全章点名的书不超过 10 本；同一本书只展开一次，不要在两段里重复。先用「停留超过 350 天」和「最近 70 天内加入」这两层把书分开，再挑 3 到 4 本解释它们为什么一直没被打开：看体量、章节结构、简介里透露的阅读门槛，而不是只报「多少万字、多少章」。不要比较不同书的体量大小，不要用「最小」「最大」「最轻」这类结论，只说这本书自己的字数与章节数。不要连续罗列体量数据，不要复述偏好章对主题与内容好恶的判断，也不要再分析前文已经展开过的书。事实包里的「打开过的时间新鲜度」是本章的时间输入：用它把「最近还在翻的入口」和「很久没碰的旧书」分开，再解释后者为什么一直没被打开，不要复述读完时间。\n";
             case "recommend" -> "\n本章补充：推荐对象只能从本章事实包里标注「收藏未读（从未打开）」的书里选，全章点名不超过 8 本，挑 3 到 4 本写清为什么是它们；正文里不要出现任何已读完的书名，需要说明口味时用主题、篇幅、写法概括；书架章已经点过的书不要再推荐。不要写「一个反常识的地方在这里」这类提示语，直接把矛盾摆出来。事实包里的「阅读节奏与可行性」是本章的时间输入：先算清按他现在的速度读完一本要多久，再判断推荐的书篇幅现不现实，宁可推能读完的，也不要推看起来对口却读不完的；不要复述累计时长或阅读天数。\n";
-            case "closing" -> "\n本章补充：收尾章只能点还没读完的书，全章点名不超过 7 本，从这些书里挑 3 到 4 本给出具体怎么开始的动作；先用事实包里「未读完的书停了多久」的停滞天数，说明哪些书已经放了很久、哪些刚停下，再据此判断续读还是放下，不要只给泛泛的建议。不要出现已读完的书名，不要复述书架规模、累计时长、打开率这类全局统计，也不要重复推荐章的理由。回扣前文时不要推翻前文的观察，尤其不要把书架章判定为「一直没打开」的那类书说成你更容易读进去的类型。\n";
+            case "closing" -> "\n本章补充：收尾章只能点还没读完的书，全章点名不超过 7 本，从这些书里挑 3 到 4 本给出具体怎么开始的动作；先用事实包里「未读完的书停了多久」的停滞天数，说明哪些书已经放了很久、哪些刚停下，再据此判断续读还是放下，不要只给泛泛的建议。不要出现已读完的书名，不要复述书架规模、累计时长、打开过的比例这类全局统计，也不要重复推荐章的理由。回扣前文时不要推翻前文的观察，尤其不要把书架章判定为「一直没打开」的那类书说成你更容易读进去的类型。\n";
             case "clock" -> "\n本章补充：阅读时间点章只写时段与时长，不要点名任何书名。不要逐个小时报数字，挑 2 到 3 个窗口写透，其余用「靠前」「靠后」「几乎没有」概括；每个数字后面要跟一句这说明什么，不要排成一张时段表。把时段当作阅读场景的证据：几点读得多，说明阅读发生在什么样的生活缝隙里，这个场景又解释了什么，比如只有睡前能读，所以长篇容易停。不要写「值得单独看一眼」「值得单独说」这类提示语。\n";
             default -> "";
         };
@@ -1219,6 +1258,51 @@ public class LongformReportService {
         return count;
     }
 
+    /** 带单位数字：只认「数量型」单位，年月日不算，避免把时间线里的日期误判成罗列 */
+    private static final Pattern MEASURE_NUMBER_PATTERN =
+            Pattern.compile("\\d+(?:\\.\\d+)?\\s*(?:万字|本|册|章|小时|分钟|天|个|%)");
+
+    /** 数据清单句：一句话里并排 3 个及以上带单位数字 */
+    private static int numberListCount(String content) {
+        if (content == null || content.isBlank()) {
+            return 0;
+        }
+        int count = 0;
+        for (String sentence : content.split("[。！？\\n]")) {
+            if (measureNumberCount(sentence) >= 3) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int measureNumberCount(String sentence) {
+        var matcher = MEASURE_NUMBER_PATTERN.matcher(sentence);
+        int count = 0;
+        while (matcher.find()) {
+            count++;
+        }
+        return count;
+    }
+
+    private static List<String> numberListSamples(String content, int limit) {
+        List<String> samples = new ArrayList<>();
+        if (content == null || content.isBlank()) {
+            return samples;
+        }
+        for (String sentence : content.split("[。！？\\n]")) {
+            String cleaned = sentence.trim();
+            if (cleaned.isEmpty() || measureNumberCount(cleaned) < 3) {
+                continue;
+            }
+            samples.add(cleaned.length() > 50 ? cleaned.substring(0, 50) + "…" : cleaned);
+            if (samples.size() >= limit) {
+                break;
+            }
+        }
+        return samples;
+    }
+
     private static final Pattern CHAPTER_REF_PATTERN =
             Pattern.compile("上一章|前一章|下一章|上一节|前一节|下一节|第\\s*[一二三四五六七八九十0-9]+\\s*章");
 
@@ -1230,6 +1314,24 @@ public class LongformReportService {
             "有意思的是", "值得一提的是", "值得注意的是", "需要注意的是",
             "反常识的地方", "反常识的是", "更能说明", "值得留意", "换句话说",
             "总而言之", "综上所述", "总的来说", "不难发现", "由此可见");
+
+    /** 统计术语：正文里出现就会把叙述拉回分析报告腔，要求改写成日常说法 */
+    private static final List<String> TECHNICAL_TERMS = List.of(
+            "中位数", "中位", "分位数", "间隔", "占比", "分布", "分桶", "样本",
+            "均值", "方差", "相关性", "完成率", "同比", "环比");
+
+    private static List<String> technicalTermHits(String content) {
+        List<String> hits = new ArrayList<>();
+        if (content == null || content.isBlank()) {
+            return hits;
+        }
+        for (String term : TECHNICAL_TERMS) {
+            if (content.contains(term)) {
+                hits.add(term);
+            }
+        }
+        return hits;
+    }
 
     private static List<String> bannedPhraseHits(String content) {
         List<String> hits = new ArrayList<>();

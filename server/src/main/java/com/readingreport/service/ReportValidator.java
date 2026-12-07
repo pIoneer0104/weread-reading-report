@@ -31,7 +31,8 @@ public class ReportValidator {
     /** 只在「读到 / 停在 / 进度」这类语境后取百分比，避免把时段占比误判为阅读进度 */
     private static final Pattern PROGRESS_PATTERN =
             Pattern.compile("(?:读到|停在|进度停在|进度)\\s*(\\d{1,3})\\s*%");
-    private static final Pattern HOURS_PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*个?小时");
+    /** 「1 个小时」「3 个小时」指时段窗口，不是阅读时长，不能拿来和时长记录比对 */
+    private static final Pattern HOURS_PATTERN = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*小时");
 
     private static final double HOURS_TOLERANCE = 0.11;
 
