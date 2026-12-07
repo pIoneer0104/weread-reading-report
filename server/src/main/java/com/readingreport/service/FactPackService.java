@@ -259,6 +259,7 @@ public class FactPackService {
                 appendBooks(sb, unopenedBooks(ctx.ordered()), ctx.bookMap(), ctx.metaMap(), ctx.featureMap());
                 appendShelfLayers(sb, ctx.shelf(), ctx.bookMap());
                 appendRecency(sb, ctx.time());
+                appendAbandonPoints(sb, ctx.shelf());
             }
             case "recommend" -> {
                 // 候选主要是未读书籍，给完整内容细节；已读书籍只给不带书名的口味画像，避免推荐章复述偏好章的书
@@ -271,6 +272,7 @@ public class FactPackService {
                 // 收尾章只对未读完的书给动作；书架分层属于书架章，这里不再重复
                 appendBookIndex(sb, notFinishedBooks(ctx.ordered()), ctx.bookMap());
                 appendStale(sb, ctx.time());
+                appendAbandonPoints(sb, ctx.shelf());
             }
             default -> {
                 appendBooks(sb, ctx.ordered(), ctx.bookMap(), ctx.metaMap(), ctx.featureMap());
@@ -436,6 +438,7 @@ public class FactPackService {
 
         sb.append("【C. 书籍清单与内容事实】\n");
         sb.append("按内容类别分组；组内顺序为读完 → 读到一半 → 未打开，再按阅读时长从多到少。\n");
+        sb.append("每本附内容特征（视角/主题/母题/基调）；读完的书还会附一句划线摘录，用于书与书之间的对照；划线只挑最能支撑判断的一句引用，不要逐本罗列或整段照搬。\n");
         for (Map.Entry<String, List<ShelfItem>> entry : byCategory.entrySet()) {
             sb.append("\n## ").append(entry.getKey()).append("（").append(entry.getValue().size()).append(" 本）\n");
             int index = 1;
@@ -520,6 +523,26 @@ public class FactPackService {
                 counts.merge(value.trim(), 1, Integer::sum);
             }
         }
+    }
+
+    /** 从 {"mark":"...","intro":"..."} 这类 JSON 里取一个字符串字段，避免引入 Jackson 依赖 */
+    private static String jsonField(String raw, String key) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(raw);
+        if (!matcher.find()) {
+            return null;
+        }
+        return matcher.group(1)
+                .replace("\\n", " ")
+                .replace("\\\"", "\"")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private static boolean notUnknown(String value) {
+        return value != null && !value.isBlank() && !"未知".equals(value.trim());
     }
 
     /** themes / motif_tags 是 JSON 数组字符串，这里只取引号里的文本，不引入额外依赖 */
@@ -647,6 +670,32 @@ public class FactPackService {
             sb.append("，读完于 ").append(formatMonth(item.getFinishAt()));
         }
         sb.append('\n');
+
+        if (feature != null) {
+            List<String> parts = new ArrayList<>();
+            if (notUnknown(feature.getPerspective())) {
+                parts.add("视角 " + feature.getPerspective().trim());
+            }
+            List<String> themes = jsonList(feature.getThemes());
+            if (!themes.isEmpty()) {
+                parts.add("主题 " + String.join("、", themes.stream().limit(3).toList()));
+            }
+            List<String> motifs = jsonList(feature.getMotifTags());
+            if (!motifs.isEmpty()) {
+                parts.add("母题 " + String.join("、", motifs.stream().limit(3).toList()));
+            }
+            List<String> tone = splitTone(feature.getTone());
+            if (!tone.isEmpty()) {
+                parts.add("基调 " + String.join("、", tone.stream().limit(2).toList()));
+            }
+            if (!parts.isEmpty()) {
+                sb.append("   内容：").append(String.join("；", parts)).append('\n');
+            }
+            String mark = jsonField(feature.getEvidence(), "mark");
+            if (mark != null && !mark.isBlank()) {
+                sb.append("   划线：").append(truncate(mark, 60)).append('\n');
+            }
+        }
 
         if (meta != null && meta.getIntro() != null && !meta.getIntro().isBlank()) {
             sb.append("   简介：").append(truncate(meta.getIntro().replaceAll("\\s+", " ").trim(), 200)).append('\n');
@@ -885,6 +934,47 @@ public class FactPackService {
                 .append(time.staleOver90()).append(" 本（E.stale.over90），超过 180 天 ")
                 .append(time.staleOver180()).append(" 本（E.stale.over180）。")
                 .append("（正文不要写「中位天数」，说成「大多两个多月没翻」；中位天数和两个「超过多少天」只挑一个引用，其余用「多数」「个别」概括。）\n\n");
+    }
+
+    /** 未读完的书停在哪个进度，用来看弃读是停在开头、中段还是临门一脚 */
+    private void appendAbandonPoints(StringBuilder sb, List<ShelfItem> items) {
+        List<ShelfItem> opened = items.stream()
+                .filter(s -> Boolean.TRUE.equals(s.getEverRead()) && !Boolean.TRUE.equals(s.getEverFinished()))
+                .toList();
+        if (opened.isEmpty()) {
+            return;
+        }
+        int zero = 0, early = 0, middle = 0, near = 0;
+        for (ShelfItem item : opened) {
+            int progress = item.getReadingProgress() == null ? 0 : item.getReadingProgress();
+            if (progress <= 0) {
+                zero++;
+            } else if (progress <= 30) {
+                early++;
+            } else if (progress <= 90) {
+                middle++;
+            } else {
+                near++;
+            }
+        }
+        List<String> parts = new ArrayList<>();
+        if (zero > 0) {
+            parts.add("打开就停在开头 " + zero + " 本");
+        }
+        if (early > 0) {
+            parts.add("读了三成以内 " + early + " 本");
+        }
+        if (middle > 0) {
+            parts.add("读到中段 " + middle + " 本");
+        }
+        if (near > 0) {
+            parts.add("只差临门一脚 " + near + " 本");
+        }
+        sb.append("【E. 未读完的书停在哪】\n");
+        sb.append("打开过但没读完的书 ").append(opened.size()).append(" 本：")
+                .append(String.join("，", parts)).append("。\n");
+        sb.append("（这里只挑最有意味的一档写进正文，不要四档全报；重点说这说明了什么，")
+                .append("比如很多书停在开头，说明选书时的冲动大过真正投入的时间。）\n\n");
     }
 
     /** 总览章：书架积累的时间跨度，用来判断收藏是长期行为还是短期集中 */
