@@ -92,7 +92,8 @@ h3 {
 /* ---------- 首页 ---------- */
 
 .hero {
-  padding: 96px 0 72px;
+  padding: 96px 0 64px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .kicker {
@@ -175,8 +176,8 @@ h1 {
 .features {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-  padding-bottom: 90px;
+  gap: 28px;
+  padding: 44px 0 96px;
 }
 
 @media (max-width: 640px) {
@@ -186,22 +187,29 @@ h1 {
 }
 
 .feature {
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  padding: 20px 20px 18px;
+  padding: 0;
+}
+
+.feature .fnum {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--accent-soft);
+  margin-bottom: 10px;
 }
 
 .feature b {
   display: block;
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: 400;
   margin-bottom: 6px;
 }
 
-.feature span {
-  font-size: 13px;
+.feature p {
+  font-size: 13.5px;
   color: var(--muted);
-  line-height: 1.75;
+  line-height: 1.85;
+  margin: 0;
 }
 
 /* ---------- 绑定页 ---------- */
@@ -307,13 +315,15 @@ h1 {
 
 /* ---------- 报告页：书卷专栏 ---------- */
 
-body.report {
+body.report,
+body.paper {
   font-family: "KingHwaOldSong", var(--serif);
   font-size: 17px;
   line-height: 1.95;
 }
 
-body.report::after {
+body.report::after,
+body.paper::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -328,7 +338,11 @@ body.report::after {
 body.report h1,
 body.report h2,
 body.report h3,
-body.report .brand {
+body.report .brand,
+body.paper h1,
+body.paper h2,
+body.paper h3,
+body.paper .brand {
   font-family: "KingHwaOldSong", var(--serif);
   font-weight: 400;
 }

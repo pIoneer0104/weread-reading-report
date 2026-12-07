@@ -21,5 +21,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/login");
+        registry.addInterceptor(new NoCacheInterceptor())
+                .addPathPatterns("/", "/bind", "/report", "/share", "/share/**", "/s/**");
     }
 }
