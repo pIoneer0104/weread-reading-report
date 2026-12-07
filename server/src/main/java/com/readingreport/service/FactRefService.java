@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -282,7 +283,9 @@ public class FactRefService {
             putNumber(refs, "A.cat." + entry.getKey(), entry.getValue());
         }
         // 时间派生特征：与事实包里的 E.* 提示一一对应，由原始时间戳统一计算，避免两端口径漂移
-        registerTimeRefs(refs, TimeDerivedFeatures.compute(shelf, metaMap, hourRows, overall));
+        TimeDerivedFeatures.Result time = TimeDerivedFeatures.compute(shelf, metaMap, hourRows, overall);
+        registerTimeRefs(refs, time);
+        registerBackfillRefs(refs, shelf, metaMap, time);
 
         String catalog = buildCatalog(refs);
         return new FactIndex(refs, catalog, shelf.size(), readCount, finishedCount, unopened,
@@ -326,17 +329,17 @@ public class FactRefService {
      */
     private boolean allowedRef(String ref, String chapterKey) {
         return switch (chapterKey) {
-            case "overview" -> ref.startsWith("A.") || ref.startsWith("E.age.");
+            case "overview" -> ref.startsWith("A.") || ref.startsWith("E.age.") || ref.startsWith("F.");
             // 偏好章只碰书目内容、作者与读完类别计数，不碰批次、月份、版本、书架分层，避免与时间线章撞车
             case "preference" -> ref.startsWith("C.") || ref.startsWith("D.author.")
                     || ref.startsWith("A.cat.") || "A.finishedCount".equals(ref)
-                    || ref.startsWith("E.finish.");
+                    || ref.startsWith("E.finish.") || ref.startsWith("F.");
             case "timeline" -> ref.startsWith("C.") || ref.startsWith("D.batch.")
                     || ref.startsWith("D.finish.") || ref.startsWith("D.version.")
                     || ref.startsWith("D.author.")
                     || ref.startsWith("E.lag.") || ref.startsWith("E.len.")
                     || ref.startsWith("E.speed.") || ref.startsWith("E.batch.")
-                    || ref.startsWith("E.cadence.");
+                    || ref.startsWith("E.cadence.") || ref.startsWith("F.");
             case "clock" -> ref.startsWith("B.") || "A.totalHours".equals(ref)
                     || "A.readDays".equals(ref) || "A.avgMinutes".equals(ref)
                     || ref.startsWith("E.hour.");
@@ -523,10 +526,12 @@ public class FactRefService {
             YearMonth month = YearMonth.parse(display);
             String year = String.valueOf(month.getYear());
             String m = String.valueOf(month.getMonthValue());
-            return text.contains(year + "年" + m + "月")
-                    || text.contains(year + "-" + m)
-                    || text.contains(year + "/" + m)
-                    || text.contains(year + "." + m);
+            // 正文习惯写成「2025 年 11 月」，先把空白去掉再匹配，避免月份引用被误杀
+            String compact = text.replaceAll("\\s+", "");
+            return compact.contains(year + "年" + m + "月")
+                    || compact.contains(year + "-" + m)
+                    || compact.contains(year + "/" + m)
+                    || compact.contains(year + "." + m);
         } catch (RuntimeException e) {
             return text.contains(display);
         }
@@ -608,6 +613,68 @@ public class FactRefService {
             putNumber(refs, "E.pace.avgMinutes", pace.avgMinutes());
             putNumber(refs, "E.pace.hoursPer10k", time.hoursPer10k());
             putNumber(refs, "E.pace.daysFor200k", pace.daysFor200k());
+        }
+    }
+
+    /**
+     * 「标记读完」与「真实阅读」的引用键，和事实包 F 段一一对应。
+     * 没有这组键，模型写对了判断也会因为数字找不到出处被整段丢掉。
+     */
+    private static void registerBackfillRefs(Map<String, FactValue> refs, List<ShelfItem> shelf,
+                                             Map<String, BookMeta> metaMap,
+                                             TimeDerivedFeatures.Result time) {
+        List<ShelfItem> finished = shelf.stream()
+                .filter(s -> Boolean.TRUE.equals(s.getEverFinished())).toList();
+        if (finished.isEmpty()) {
+            return;
+        }
+        List<ShelfItem> noRecord = finished.stream()
+                .filter(s -> nz(s.getReadTimeSeconds()) <= 0).toList();
+        if (noRecord.isEmpty()) {
+            return;
+        }
+        putNumber(refs, "F.finishedWithRecord", finished.size() - noRecord.size());
+        putNumber(refs, "F.finishedNoRecord", noRecord.size());
+
+        Map<YearMonth, Integer> addByMonth = new TreeMap<>();
+        for (ShelfItem item : shelf) {
+            if (item.getShelfRefAt() != null) {
+                addByMonth.merge(YearMonth.from(item.getShelfRefAt()), 1, Integer::sum);
+            }
+        }
+        YearMonth firstBatch = null;
+        for (Map.Entry<YearMonth, Integer> entry : addByMonth.entrySet()) {
+            if (entry.getValue() >= 3) {
+                firstBatch = entry.getKey();
+                break;
+            }
+        }
+        if (firstBatch != null) {
+            YearMonth from = firstBatch;
+            long inWindow = noRecord.stream()
+                    .filter(s -> s.getFinishAt() != null)
+                    .filter(s -> {
+                        YearMonth month = YearMonth.from(s.getFinishAt());
+                        return !month.isBefore(from) && !month.isAfter(from.plusMonths(1));
+                    })
+                    .count();
+            refs.put("F.firstBatchMonth", new FactValue(Kind.MONTH, firstBatch.toString()));
+            putNumber(refs, "F.firstBatchCount", addByMonth.get(firstBatch));
+            putNumber(refs, "F.windowNoRecord", inWindow);
+        }
+
+        if (time.hoursPer10k() > 0) {
+            List<Integer> wordCounts = noRecord.stream()
+                    .map(s -> metaMap.get(s.getBookId()))
+                    .filter(meta -> meta != null && meta.getWordCount() != null && meta.getWordCount() > 0)
+                    .map(BookMeta::getWordCount)
+                    .sorted()
+                    .toList();
+            if (!wordCounts.isEmpty()) {
+                int words = wordCounts.get(wordCounts.size() / 2);
+                putNumber(refs, "F.estimateWords", Math.round(words / 10_000.0));
+                putNumber(refs, "F.estimateHours", round1(words / 10_000.0 * time.hoursPer10k()));
+            }
         }
     }
 

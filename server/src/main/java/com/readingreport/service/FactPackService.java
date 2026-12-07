@@ -128,6 +128,7 @@ public class FactPackService {
         PackContext ctx = loadContext(userId, maxBooks);
         StringBuilder sb = new StringBuilder();
         appendGlobal(sb, ctx.shelf(), ctx.overall());
+        appendBackfill(sb, ctx.shelf(), ctx.metaMap(), ctx.time().hoursPer10k());
         appendHours(sb, ctx.hours());
         if (includeBooks) {
             appendBooks(sb, ctx.ordered(), ctx.bookMap(), ctx.metaMap(), ctx.featureMap());
@@ -142,6 +143,7 @@ public class FactPackService {
         PackContext ctx = loadContext(userId, maxBooks);
         StringBuilder full = new StringBuilder();
         appendGlobal(full, ctx.shelf(), ctx.overall());
+        appendBackfill(full, ctx.shelf(), ctx.metaMap(), ctx.time().hoursPer10k());
         appendHours(full, ctx.hours());
         appendBooks(full, ctx.ordered(), ctx.bookMap(), ctx.metaMap(), ctx.featureMap());
         appendTimeline(full, ctx.shelf(), ctx.bookMap());
@@ -222,15 +224,21 @@ public class FactPackService {
         switch (chapterKey) {
             case "overview" -> {
                 appendGlobal(sb, ctx.shelf(), ctx.overall());
+                appendBackfill(sb, ctx.shelf(), ctx.metaMap(), ctx.time().hoursPer10k());
                 appendShelfAge(sb, ctx.time());
             }
             case "outline" -> {
                 appendGlobal(sb, ctx.shelf(), ctx.overall());
+                appendBackfill(sb, ctx.shelf(), ctx.metaMap(), ctx.time().hoursPer10k());
+                appendTimeCore(sb, ctx.time());
+                appendTasteProfile(sb, readBooks(ctx.ordered()), ctx.featureMap());
+                appendFeatureDigest(sb, finishedBooks(ctx.ordered()), ctx.bookMap(), ctx.featureMap());
                 appendBookIndex(sb, ctx.ordered(), ctx.bookMap());
                 appendTimeline(sb, ctx.shelf(), ctx.bookMap());
             }
             case "preference" -> {
                 appendFinishedOnly(sb, ctx.shelf());
+                appendBackfillNote(sb, ctx.shelf());
                 appendFinishWindow(sb, ctx.time());
                 appendFinishedCategoryCounts(sb, ctx.ordered(), ctx.bookMap());
                 // 偏好章只谈读完的书，且只给按类别取样后的代表书，避免模型把 19 本读完的书整体铺开
@@ -247,6 +255,7 @@ public class FactPackService {
             case "timeline" -> {
                 appendBookIndex(sb, ctx.ordered(), ctx.bookMap());
                 appendTimeline(sb, ctx.shelf(), ctx.bookMap());
+                appendBackfill(sb, ctx.shelf(), ctx.metaMap(), ctx.time().hoursPer10k());
                 appendTimeCore(sb, ctx.time());
             }
             case "clock" -> {
@@ -339,12 +348,17 @@ public class FactPackService {
 
         long readCount = shelf.stream().filter(s -> Boolean.TRUE.equals(s.getEverRead())).count();
         long finishedCount = shelf.stream().filter(s -> Boolean.TRUE.equals(s.getEverFinished())).count();
+        long finishedWithRecord = shelf.stream()
+                .filter(s -> Boolean.TRUE.equals(s.getEverFinished()) && nz(s.getReadTimeSeconds()) > 0)
+                .count();
         long unopened = shelf.size() - readCount;
         long reading = readCount - finishedCount;
 
         sb.append("【A. 全局统计】\n");
         sb.append("书架共 ").append(shelf.size()).append(" 本；读过 ").append(readCount)
-                .append(" 本，其中读完 ").append(finishedCount).append(" 本、读到一半 ").append(reading)
+                .append(" 本，其中读完 ").append(finishedCount).append(" 本（有阅读时长记录 ")
+                .append(finishedWithRecord).append(" 本、没有任何阅读记录 ")
+                .append(finishedCount - finishedWithRecord).append(" 本）、读到一半 ").append(reading)
                 .append(" 本；加入书架但从未打开 ").append(unopened).append(" 本。\n");
         sb.append("累计阅读 ").append(formatHours(totalSeconds))
                 .append("；听书 ").append(formatHours(listenSeconds)).append("。\n");
@@ -367,6 +381,132 @@ public class FactPackService {
     private void appendFinishedOnly(StringBuilder sb, List<ShelfItem> shelf) {
         long finishedCount = shelf.stream().filter(s -> Boolean.TRUE.equals(s.getEverFinished())).count();
         sb.append("【A. 全局统计】\n已读完 ").append(finishedCount).append(" 本。\n\n");
+    }
+
+    /** 偏好章只提醒一句哪些「读完」没有阅读记录，不展开时间口径，避免越界讲时间线 */
+    private void appendBackfillNote(StringBuilder sb, List<ShelfItem> shelf) {
+        List<ShelfItem> finished = shelf.stream()
+                .filter(s -> Boolean.TRUE.equals(s.getEverFinished())).toList();
+        if (finished.isEmpty()) {
+            return;
+        }
+        long noRecord = finished.stream().filter(s -> nz(s.getReadTimeSeconds()) <= 0).count();
+        if (noRecord == 0) {
+            return;
+        }
+        sb.append("【F. 标记读完与真实阅读】\n读完的 ").append(finished.size())
+                .append(" 本里，有阅读时长记录的 ").append(finished.size() - noRecord)
+                .append(" 本，没有任何阅读记录的 ").append(noRecord)
+                .append(" 本；后者只能当作标记读完，不能当作真实阅读的证据。\n\n");
+    }
+
+    /**
+     * 区分「在这个 App 里真的读完」和「把以前看过的书标成读完」。
+     * 读完却没有任何阅读记录的书，多半是建号时批量搬进来的，当成近期阅读会得出完全错误的判断。
+     */
+    private void appendBackfill(StringBuilder sb, List<ShelfItem> shelf,
+                                Map<String, BookMeta> metaMap, double hoursPer10k) {
+        List<ShelfItem> finished = shelf.stream()
+                .filter(s -> Boolean.TRUE.equals(s.getEverFinished())).toList();
+        if (finished.isEmpty()) {
+            return;
+        }
+        List<ShelfItem> noRecord = finished.stream()
+                .filter(s -> nz(s.getReadTimeSeconds()) <= 0).toList();
+        if (noRecord.isEmpty()) {
+            return;
+        }
+        sb.append("【F. 标记读完与真实阅读】\n");
+        sb.append("读完的 ").append(finished.size()).append(" 本里，有阅读时长记录的 ")
+                .append(finished.size() - noRecord.size()).append(" 本，没有任何阅读记录的 ")
+                .append(noRecord.size()).append(" 本。\n");
+
+        Map<YearMonth, Integer> addByMonth = new TreeMap<>();
+        for (ShelfItem item : shelf) {
+            if (item.getShelfRefAt() != null) {
+                addByMonth.merge(YearMonth.from(item.getShelfRefAt()), 1, Integer::sum);
+            }
+        }
+        YearMonth firstBatch = addByMonth.entrySet().stream()
+                .filter(e -> e.getValue() >= 3)
+                .map(Map.Entry::getKey)
+                .findFirst().orElse(null);
+        if (firstBatch != null) {
+            YearMonth next = firstBatch.plusMonths(1);
+            List<ShelfItem> inWindow = noRecord.stream()
+                    .filter(s -> s.getFinishAt() != null)
+                    .filter(s -> {
+                        YearMonth month = YearMonth.from(s.getFinishAt());
+                        return !month.isBefore(firstBatch) && !month.isAfter(next);
+                    })
+                    .toList();
+            sb.append("最早一批集中入架是 ").append(firstBatch).append("（当月加入 ")
+                    .append(addByMonth.get(firstBatch)).append(" 本）；")
+                    .append(firstBatch).append(" 到 ").append(next)
+                    .append(" 之间标成读完、却没有任何阅读记录的有 ").append(inWindow.size()).append(" 本。\n");
+        }
+
+        if (hoursPer10k > 0) {
+            List<Integer> wordCounts = noRecord.stream()
+                    .map(s -> metaMap.get(s.getBookId()))
+                    .filter(meta -> meta != null && meta.getWordCount() != null && meta.getWordCount() > 0)
+                    .map(BookMeta::getWordCount)
+                    .sorted()
+                    .toList();
+            if (!wordCounts.isEmpty()) {
+                int words = wordCounts.get(wordCounts.size() / 2);
+                double hours = words / 10_000.0 * hoursPer10k;
+                sb.append("按你平时每万字约 ").append(formatDecimal(hoursPer10k))
+                        .append(" 小时的速度，一本 ").append(Math.round(words / 10_000.0))
+                        .append(" 万字的书要读 ").append(formatDecimal(hours))
+                        .append(" 小时左右，但记录里一分钟都没有。\n");
+            }
+        }
+        sb.append("这类「读完」更可能是建号时把以前看过的书一次性标成读完，不是在这个 App 里读的。")
+                .append("正文可以把它们当作阅读史的起点，但不能写成最近读完、重读或又读了一遍。\n\n");
+    }
+
+    /** 大纲阶段需要看到读完的书在写什么，才定得出骨架；每本只给一行特征，不展开简介 */
+    private void appendFeatureDigest(StringBuilder sb, List<ShelfItem> books,
+                                     Map<String, Book> bookMap, Map<String, BookFeature> featureMap) {
+        List<String> lines = new ArrayList<>();
+        for (ShelfItem item : books) {
+            BookFeature feature = featureMap.get(item.getBookId());
+            if (feature == null) {
+                continue;
+            }
+            List<String> parts = new ArrayList<>();
+            if (notUnknown(feature.getPerspective())) {
+                parts.add("视角 " + feature.getPerspective().trim());
+            }
+            List<String> themes = jsonList(feature.getThemes());
+            if (!themes.isEmpty()) {
+                parts.add("主题 " + String.join("、", themes.stream().limit(2).toList()));
+            }
+            List<String> motifs = jsonList(feature.getMotifTags());
+            if (!motifs.isEmpty()) {
+                parts.add("母题 " + String.join("、", motifs.stream().limit(2).toList()));
+            }
+            List<String> tone = splitTone(feature.getTone());
+            if (!tone.isEmpty()) {
+                parts.add("基调 " + String.join("、", tone.stream().limit(1).toList()));
+            }
+            if (parts.isEmpty()) {
+                continue;
+            }
+            lines.add("- 《" + shortTitleOf(item, bookMap) + "》：" + String.join("；", parts));
+            if (lines.size() >= 24) {
+                break;
+            }
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
+        sb.append("【C3. 读完书的内容特征（用于定骨架，正文不要逐本展开）】\n");
+        for (String line : lines) {
+            sb.append(line).append('\n');
+        }
+        sb.append('\n');
     }
 
     /** 偏好章的代表书只是抽样，这里补全量类别计数，避免模型把「清单里没有」当成「这一类没有读完的书」 */
@@ -649,7 +789,11 @@ public class FactPackService {
 
         sb.append("   状态：");
         if (Boolean.TRUE.equals(item.getEverFinished())) {
-            sb.append("已读完");
+            if (nz(item.getReadTimeSeconds()) > 0) {
+                sb.append("已读完，累计阅读 ").append(formatHours(nz(item.getReadTimeSeconds())));
+            } else {
+                sb.append("已读完，但没有阅读记录（可能是把以前看过的书标成读完）");
+            }
         } else if (Boolean.TRUE.equals(item.getEverRead())) {
             int progress = item.getReadingProgress() == null ? 0 : item.getReadingProgress();
             if (progress <= 0) {
@@ -657,11 +801,11 @@ public class FactPackService {
             } else {
                 sb.append("读到 ").append(progress).append("%");
             }
+            if (nz(item.getReadTimeSeconds()) > 0) {
+                sb.append("，累计阅读 ").append(formatHours(nz(item.getReadTimeSeconds())));
+            }
         } else {
             sb.append("收藏未读（从未打开）");
-        }
-        if (nz(item.getReadTimeSeconds()) > 0) {
-            sb.append("，累计阅读 ").append(formatHours(nz(item.getReadTimeSeconds())));
         }
         if (item.getLastReadAt() != null) {
             sb.append("，最近阅读 ").append(formatDate(item.getLastReadAt()));
