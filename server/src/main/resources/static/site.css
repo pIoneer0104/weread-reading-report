@@ -14,14 +14,6 @@
   --kai: "Kaiti SC", "STKaiti", "KaiTi", "Kaiti TC", var(--serif);
 }
 
-@font-face {
-  font-family: "KingHwaOldSong";
-  src: url("/fonts/kinghwa-old-song.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 * {
   box-sizing: border-box;
 }
