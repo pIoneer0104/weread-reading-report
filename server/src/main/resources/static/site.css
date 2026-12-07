@@ -1181,3 +1181,48 @@ figure.visual figcaption {
 .card .steps li {
   margin-bottom: 6px;
 }
+
+/* ---------- 分享卡片：保存为图片 ---------- */
+.save-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 18, 15, 0.74);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.save-overlay.hidden {
+  display: none;
+}
+
+.save-panel {
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  text-align: center;
+}
+
+.save-tip {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.save-panel img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  -webkit-touch-callout: default;
+}
+
+.save-panel .btn {
+  margin-top: 16px;
+}
