@@ -280,8 +280,7 @@ public class RecommendationService {
             reasons.add(new Reason("同作者（" + author.matchedAuthor() + "），已读 " + author.books() + " 本",
                     "book.author"));
         } else if (author.value() > 0) {
-            reasons.add(new Reason("同国籍作者（" + author.nationality() + "），性别未采集，按 "
-                    + String.format("%.1f", author.value()) + " 计", "book.author"));
+            reasons.add(new Reason("同国籍作者（" + author.nationality() + "）", "book.author"));
         }
         if (!themeHits.isEmpty()) {
             reasons.add(new Reason("主题命中「" + String.join("、", themeHits) + "」",
@@ -296,14 +295,15 @@ public class RecommendationService {
                     "book_feature.tone"));
         }
         if (lengthScore > 0) {
-            reasons.add(new Reason("篇幅为「" + length + "」，占你阅读权重的 "
-                    + Math.round(lengthScore * 100) + "%", "book_feature.length_type"));
+            reasons.add(new Reason("篇幅为「" + length + "」，和你常读的一致", "book_feature.length_type"));
         }
-        reasons.add(new Reason("六维内容相似度 " + String.format("%.2f", cosine), "book_feature"));
+        if (cosine >= 0.6) {
+            reasons.add(new Reason("整体气质和你读过的书很接近", "book_feature"));
+        }
         if (shelfDays >= 0) {
             String bucket = "short".equals(shelfBucket(shelfDays))
-                    ? "，属于短滞留区（≤" + properties.getShortStayDays() + " 天）" : "";
-            reasons.add(new Reason("加入书架 " + shelfDays + " 天仍未打开" + bucket,
+                    ? "，是刚加入、还没顾上读的那一类" : "";
+            reasons.add(new Reason("加入书架 " + shelfDays + " 天还没打开" + bucket,
                     "shelf_item.shelf_ref_at"));
         }
         if (readability == 1 && reasons.size() < 3) {

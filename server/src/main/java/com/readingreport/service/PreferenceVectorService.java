@@ -367,14 +367,13 @@ public class PreferenceVectorService {
                 : "篇幅转为「" + laterLength + "」";
 
         String summary = String.format(
-                "%d 年读完 %d 本，视角以「%s」为主、篇幅以「%s」为主，主题集中在「%s」、母题偏「%s」；"
-                        + "%d 年读完 %d 本，%s、%s，主题集中在「%s」、母题偏「%s」；"
-                        + "两年特征余弦相似度 %.2f。",
+                "%d 年读完 %d 本，视角以「%s」为主、篇幅以「%s」为主，主题多在%s，反复绕不开%s；"
+                        + "%d 年读完 %d 本，%s、%s，主题在%s，母题仍是%s。%s",
                 earlier, byYear.get(earlier).size(), earlierPerspective, earlierLength,
                 topLabels(earlierDimensions, "主题", 2), topLabels(earlierDimensions, "母题", 2),
                 later, byYear.get(later).size(), perspectiveShift, lengthShift,
                 topLabels(laterDimensions, "主题", 2), topLabels(laterDimensions, "母题", 2),
-                cosine);
+                describeChange(cosine));
         return new YearComparison(earlier, later, byYear.get(earlier).size(),
                 byYear.get(later).size(), cosine, summary);
     }
@@ -404,6 +403,20 @@ public class PreferenceVectorService {
             return 0;
         }
         return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    }
+
+    /** 把余弦值翻成一句口语化的「变了多少」，正文里不出现相似度这类术语和具体数值。 */
+    private String describeChange(double cosine) {
+        if (cosine >= 0.85) {
+            return "两年的口味整体很接近，几乎没怎么变。";
+        }
+        if (cosine >= 0.70) {
+            return "两年的口味大体延续，但已经能看出转向。";
+        }
+        if (cosine >= 0.50) {
+            return "两年的口味有明显变化，像是在往另一条路上走。";
+        }
+        return "两年的口味几乎换了一条路。";
     }
 
     private List<String> buildHighlights(Map<String, Dimension> dimensions,

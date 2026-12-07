@@ -157,15 +157,15 @@
           ["overview", "总览", function () { return overviewVisual(agg); },
             "书架上的书按打开情况分成几类，条形越长，这一类越多。"],
           ["preference", "阅读偏好画像", function () { return preferenceVisual(agg); },
-            "六个维度各自最突出的倾向，条形长度表示该倾向在书架中的覆盖程度。"],
+            "六个维度各自最突出的倾向，条形越长，说明这类书在你读过的书里越常见。"],
           ["timeline", "偏好时间线", function () { return timelineVisual(agg); },
             "按加入、读完、换版、重复作者四条线索排出的偏好轨迹。"],
           ["clock", "阅读时间点", function () { return clockVisual(agg); },
-            "一天中各时段的阅读占比，最高的那根柱子是阅读高峰。"],
+            "一天里各时段读了多少，最高的那根柱子是你最常读书的时段。"],
           ["shelf", "书架的两层", function () { return shelfVisual(agg); },
             "按在书架停留的时长分成两层，长期未读和近期加入代表两种不同的阅读意图。"],
           ["recommend", "精细推荐", function () { return recommendVisual(agg); },
-            "推荐书目按六因子加权打分，分数越高越贴合偏好。"],
+            "推荐书目按你平时偏好的几个方面综合排序，越靠前越贴合你的口味。"],
           ["closing", "结语", null, null]
         ];
         blocks.forEach(function (item, index) {
@@ -389,8 +389,8 @@
             motif.appendChild(chips);
           }
           motif.appendChild(el("p", null, p.motifRelaxed
-            ? "母题覆盖率未达到 60% 阈值，这里展示的是覆盖率最高的三个候选，仅作倾向参考。"
-            : "以上母题在已读书目中的覆盖率均超过 60%，可以直接作为推荐依据。"));
+            ? "这几个母题在已读的书里反复出现，但没有压倒性地集中，可以当作倾向来看。"
+            : "这几个母题在已读的书里反复出现，很能代表你的口味。"));
           fragment.appendChild(motif);
         }
 
@@ -551,7 +551,7 @@
           left.appendChild(el("div", "ra", author + (item.category ? " · " + item.category : "")));
           head.appendChild(left);
           var score = el("div", "score", String(Math.round((recommendation.score || 0) * 10) / 10));
-          score.appendChild(el("small", null, "综合分"));
+          score.appendChild(el("small", null, "契合度"));
           head.appendChild(score);
           node.appendChild(head);
 
@@ -571,13 +571,13 @@
 
           var src = external
             ? "微信读书站内检索 · 打开前需二次确认库存"
-            : "已在书架 " + (recommendation.shelfDays || 0) + " 天 · 六因子加权";
+            : "已在书架 " + (recommendation.shelfDays || 0) + " 天 · 按口味匹配";
           node.appendChild(el("div", "src", src));
           return node;
         }
 
         if (rec.inShelf && rec.inShelf.length) {
-          fragment.appendChild(el("div", "subhead", "书架内 · 六因子打分"));
+          fragment.appendChild(el("div", "subhead", "书架内 · 按口味排序"));
           rec.inShelf.forEach(function (item) { fragment.appendChild(card(item, false)); });
         }
 

@@ -45,8 +45,8 @@ public class ChapterFallbackService {
         sb.append("书架上一共 ").append(index.shelfTotal()).append(" 本书，真正打开过的有 ")
                 .append(index.readCount()).append(" 本，其中读完 ").append(index.finishedCount())
                 .append(" 本，还有 ").append(index.unopened()).append(" 本从加入书架那天起就没有打开过。");
-        sb.append("累计阅读 ").append(formatHours(index.totalSeconds())).append("，分布在 ")
-                .append(index.readDays()).append(" 天里，平均每天 ").append(index.avgMinutes())
+        sb.append("累计阅读 ").append(formatHours(index.totalSeconds())).append("，前后跨了 ")
+                .append(index.readDays()).append(" 天，平均每天 ").append(index.avgMinutes())
                 .append(" 分钟，听书时长 ").append(formatHours(index.listenSeconds())).append("。");
         sb.append("在阅读过程中留下 ").append(index.noteCount()).append(" 条笔记、")
                 .append(index.bookmarkCount()).append(" 个书签。");
@@ -73,7 +73,7 @@ public class ChapterFallbackService {
 
         StringBuilder sb = new StringBuilder();
         if (!topCategories.isEmpty()) {
-            sb.append("按内容类别看，书架上占比最高的是");
+            sb.append("按内容类别看，书架上最多的是");
             List<String> parts = new ArrayList<>();
             for (Map.Entry<String, Integer> entry : topCategories) {
                 parts.add(entry.getKey() + " " + entry.getValue() + " 本");
@@ -100,7 +100,7 @@ public class ChapterFallbackService {
             sb.append(String.join("、", parts)).append("，收藏行为明显集中在少数几个月。");
         }
         if (!index.finishMonths().isEmpty()) {
-            sb.append("读完的时间分布是");
+            sb.append("读完的时间是这样排的：");
             List<String> parts = new ArrayList<>();
             for (FactRefService.MonthFact month : index.finishMonths().stream().limit(3).toList()) {
                 parts.add(month.month() + " 读完 " + month.count() + " 本");
@@ -124,10 +124,10 @@ public class ChapterFallbackService {
         if (index.hours().isEmpty()) {
             return "当前的时段统计里没有可用的阅读时长，无法判断阅读集中在哪些小时。";
         }
-        StringBuilder sb = new StringBuilder("累计阅读时长的时段分布里，");
+        StringBuilder sb = new StringBuilder("从累计阅读时长看，你读得最多的是 ");
         List<String> parts = new ArrayList<>();
         for (FactRefService.HourFact hour : index.hours().stream().limit(3).toList()) {
-            parts.add(String.format("%02d:00 前后占 %.1f%%", hour.hour(), hour.percent()));
+            parts.add(String.format("%02d:00 前后", hour.hour()));
         }
         sb.append(String.join("，", parts)).append("。");
         sb.append("这说明阅读主要发生在一天中的这几个窗口，其他时段几乎没有留下时长记录。");

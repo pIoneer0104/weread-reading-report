@@ -37,7 +37,7 @@ import java.util.Optional;
 public class ReportAggregateService {
 
     private static final Logger log = LoggerFactory.getLogger(ReportAggregateService.class);
-    private static final String REPORT_VERSION = "v4";
+    private static final String REPORT_VERSION = "v5";
     private static final String PERIOD_OVERALL = "overall";
     private static final long LONG_STAY_DAYS = 350;
     private static final long SHORT_STAY_DAYS = 70;
