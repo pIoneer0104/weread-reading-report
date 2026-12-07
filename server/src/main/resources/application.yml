@@ -6,6 +6,14 @@ server:
 spring:
   application:
     name: reading-report-server
+  # 静态资源（字体、带版本号的 site.css）长缓存；页面 HTML 由 NoCacheInterceptor 强制 no-store，
+  # 因此改样式时只要升级 ?v= 版本号即可让浏览器取到新文件，字体则只下载一次。
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 365d
+          cache-public: true
   datasource:
     url: "${DB_URL:jdbc:mysql://localhost:3306/reading_report?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}"
     username: ${DB_USERNAME:root}
