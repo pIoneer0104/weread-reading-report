@@ -6,7 +6,7 @@
   <title>我的阅读画像报告</title>
   <link rel="stylesheet" href="/site.css">
 </head>
-<body>
+<body class="report">
   <div class="wrap">
     <header class="topbar">
       <a class="brand" href="/">阅读画像报告</a>
@@ -151,27 +151,26 @@
 
         root.appendChild(cover(longform, agg, chapters));
         root.appendChild(buildToc(byKey));
-        root.appendChild(chapterBlock("overview", "总览", byKey.overview, function () {
-          return overviewVisual(agg);
-        }, "书架里的书按打开情况分成四类，柱子越长，这类书越多。"));
-        root.appendChild(chapterBlock("preference", "阅读偏好画像", byKey.preference, function () {
-          return preferenceVisual(agg);
-        }, "六个维度各自最突出的倾向，百分比表示该倾向在书架中的覆盖程度。"));
-        root.appendChild(chapterBlock("timeline", "偏好时间线", byKey.timeline, function () {
-          return timelineVisual(agg);
-        }, "按加入、读完、换版、作者四条线索排出的偏好轨迹。"));
-        root.appendChild(chapterBlock("clock", "阅读时间点", byKey.clock, function () {
-          return clockVisual(agg);
-        }, "一天中各时段的阅读占比，最高的那根柱子是你的阅读高峰。"));
-        root.appendChild(chapterBlock("shelf", "书架的两层", byKey.shelf, function () {
-          return shelfVisual(agg);
-        }, "按在书架停留的时长分成两层，长期未读和近期加入代表两种不同的阅读意图。"));
-        root.appendChild(chapterBlock("recommend", "精细推荐", byKey.recommend, function () {
-          return recommendVisual(agg);
-        }, "推荐书目按六因子加权打分，分数越高越贴合你的偏好。"));
-        root.appendChild(chapterBlock("closing", "结语", byKey.closing, function () {
-          return closingVisual(agg);
-        }));
+
+        var blocks = [
+          ["overview", "总览", function () { return overviewVisual(agg); },
+            "书架上的书按打开情况分成几类，条形越长，这一类越多。"],
+          ["preference", "阅读偏好画像", function () { return preferenceVisual(agg); },
+            "六个维度各自最突出的倾向，条形长度表示该倾向在书架中的覆盖程度。"],
+          ["timeline", "偏好时间线", function () { return timelineVisual(agg); },
+            "按加入、读完、换版、重复作者四条线索排出的偏好轨迹。"],
+          ["clock", "阅读时间点", function () { return clockVisual(agg); },
+            "一天中各时段的阅读占比，最高的那根柱子是阅读高峰。"],
+          ["shelf", "书架的两层", function () { return shelfVisual(agg); },
+            "按在书架停留的时长分成两层，长期未读和近期加入代表两种不同的阅读意图。"],
+          ["recommend", "精细推荐", function () { return recommendVisual(agg); },
+            "推荐书目按六因子加权打分，分数越高越贴合偏好。"],
+          ["closing", "结语", null, null]
+        ];
+        blocks.forEach(function (item, index) {
+          if (index > 0) root.appendChild(el("div", "sep", "· · ·"));
+          root.appendChild(chapterBlock(item[0], item[1], byKey[item[0]], item[2], item[3]));
+        });
 
         document.getElementById("loading").classList.add("hidden");
         root.classList.remove("hidden");
@@ -222,26 +221,19 @@
 
       function cover(longform, agg, chapters) {
         var section = el("section", "cover");
-        section.appendChild(el("div", "kicker", "Reading Portrait Report Report"));
+        section.appendChild(el("div", "kicker", "Reading Portrait · " + new Date().getFullYear()));
         section.appendChild(el("h1", null, nickname + "的阅读报告"));
 
-        var motif = agg && agg.preference && agg.preference.motifSentence
-          ? agg.preference.motifSentence.replace(/[。；，、\s]+$/, "")
-          : "";
-        var sub = motif
-          ? "这份报告从书架、阅读时长、时段分布、偏好时间线和推荐五个角度，解释你为什么反复回到「" + motif + "」。"
-          : "这份报告从书架、阅读时长、时段分布、偏好时间线和推荐五个角度，还原你的阅读习惯。";
-        section.appendChild(el("p", "sub", sub));
         if (longform.thesis) {
           section.appendChild(el("p", "thesis", longform.thesis));
         }
 
         var meta = el("div", "meta");
         function metaItem(label, value) {
-          var box = el("div");
-          box.appendChild(el("b", null, label));
-          box.appendChild(document.createTextNode(value));
-          meta.appendChild(box);
+          var item = el("span");
+          item.appendChild(el("b", null, label));
+          item.appendChild(document.createTextNode(value));
+          meta.appendChild(item);
         }
         metaItem("生成时间", new Date().toLocaleString("zh-CN", { hour12: false }));
         metaItem("字数", (longform.totalWords || 0) + " 字");
@@ -268,46 +260,55 @@
         return section;
       }
 
+      function figureOf(visual, caption) {
+        var figure = el("figure", "visual");
+        figure.appendChild(visual);
+        if (caption) figure.appendChild(el("figcaption", null, caption));
+        return figure;
+      }
+
       function chapterBlock(key, fallbackTitle, chapter, visualBuilder, caption) {
         var section = el("section", "chapter");
         section.id = key;
-        var title = el("h2");
         var index = ["overview", "preference", "timeline", "clock", "shelf", "recommend", "closing"].indexOf(key) + 1;
-        title.appendChild(el("span", "num", String(index).padStart(2, "0")));
+
+        var head = el("div", "chapter-head");
+        head.appendChild(el("span", "chapter-num", String(index).padStart(2, "0")));
+        var title = el("h2");
         title.appendChild(document.createTextNode(chapter && chapter.title ? chapter.title : fallbackTitle));
         if (chapter && chapter.status && chapter.status !== "done") {
           title.appendChild(el("span", "tag warn", chapter.status === "fallback" ? "模板降级" : "待复核"));
         }
-        section.appendChild(title);
+        head.appendChild(title);
+        head.appendChild(el("div", "chapter-rule"));
+        section.appendChild(head);
 
-        var info = [];
-        if (chapter) {
-          info.push((chapter.wordCount || 0) + " 字");
-          if (chapter.droppedCount > 0) {
-            info.push(chapter.droppedCount + " 段未通过事实回查，已剔除");
-          }
-        }
-        if (info.length) section.appendChild(el("div", "info", info.join(" · ")));
-
-        if (visualBuilder) {
-          var visual = visualBuilder();
-          if (visual) {
-            var figure = el("figure", "visual");
-            figure.appendChild(visual);
-            if (caption) figure.appendChild(el("figcaption", null, caption));
-            section.appendChild(figure);
-          }
-        }
-
+        var texts = [];
         if (chapter && chapter.content) {
-          var paragraphs = el("div", "body-text");
-          var isLead = true;
-          String(chapter.content).split(/\n\s*\n/).forEach(function (text) {
-            if (!text.trim()) return;
-            paragraphs.appendChild(el("p", isLead ? "lead" : null, text.trim()));
-            isLead = false;
+          texts = String(chapter.content).split(/\n\s*\n/).map(function (text) {
+            return text.trim();
+          }).filter(Boolean);
+        }
+
+        var visual = visualBuilder ? visualBuilder() : null;
+
+        if (texts.length) {
+          var body = el("div", "body-text");
+          texts.forEach(function (text, i) {
+            body.appendChild(el("p", i === 0 ? "lead dropcap" : null, text));
+            if (i === 0 && visual) body.appendChild(figureOf(visual, caption));
           });
-          section.appendChild(paragraphs);
+          section.appendChild(body);
+        } else if (visual) {
+          section.appendChild(figureOf(visual, caption));
+        }
+
+        if (texts.length > 1) {
+          section.appendChild(el("blockquote", "chapter-quote", texts[texts.length - 1]));
+        }
+
+        if (chapter) {
+          section.appendChild(el("div", "chapter-foot", (chapter.wordCount || 0) + " 字"));
         }
         return section;
       }
@@ -587,20 +588,6 @@
           fragment.appendChild(el("p", null, "本次站外检索没有返回结果：" + rec.externalError));
         }
         return fragment.childNodes.length ? fragment : null;
-      }
-
-      function closingVisual(agg) {
-        if (!agg || !agg.closing) return null;
-        var closing = el("div", "closing");
-        closing.appendChild(el("h3", null, agg.closing.headline || ""));
-        if (agg.closing.evidence && agg.closing.evidence.length) {
-          var ul = el("ul");
-          agg.closing.evidence.forEach(function (text) {
-            ul.appendChild(el("li", null, text));
-          });
-          closing.appendChild(ul);
-        }
-        return closing;
       }
     })();
   </script>
