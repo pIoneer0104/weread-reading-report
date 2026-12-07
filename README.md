@@ -102,8 +102,6 @@ mvn -f server/pom.xml spring-boot:run
 
 ## 已知限制
 
-- 数据同步涉及的书架、统计、笔记三张表未放在同一事务中，失败时可能产生部分数据，当前依赖唯一键重跑补齐。
-- `CompletableFuture` 使用 commonPool，2 核环境下并行度有限；在途任务数通过 `AtomicInteger` 限制。
 - 站外检索结果来自微信读书书城，使用前需确认库存。
 - 书籍特征由模型抽取，短篇集与长篇的边界可能存在误判，已通过 `length_type` 回填。
 
