@@ -277,9 +277,6 @@
         head.appendChild(el("span", "chapter-num", String(index).padStart(2, "0")));
         var title = el("h2");
         title.appendChild(document.createTextNode(chapter && chapter.title ? chapter.title : fallbackTitle));
-        if (chapter && chapter.status && chapter.status !== "done") {
-          title.appendChild(el("span", "tag warn", chapter.status === "fallback" ? "模板降级" : "待复核"));
-        }
         head.appendChild(title);
         head.appendChild(el("div", "chapter-rule"));
         section.appendChild(head);
@@ -302,10 +299,6 @@
           section.appendChild(body);
         } else if (visual) {
           section.appendChild(figureOf(visual, caption));
-        }
-
-        if (texts.length > 1) {
-          section.appendChild(el("blockquote", "chapter-quote", texts[texts.length - 1]));
         }
 
         if (chapter) {

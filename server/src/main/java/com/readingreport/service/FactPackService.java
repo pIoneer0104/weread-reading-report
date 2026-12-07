@@ -612,7 +612,8 @@ public class FactPackService {
                     ? "未分类" : book.getCategory();
             sb.append("《").append(cleanTitle(book.getTitle())).append("》— ").append(author)
                     .append(" / ").append(statusText(item))
-                    .append(" / ").append(category).append('\n');
+                    .append(" / ").append(category)
+                    .append(isImported(item) ? "（导入版）" : "").append('\n');
         }
     }
 
@@ -919,17 +920,47 @@ public class FactPackService {
             sb.append("\n同名多版本（同一本书收了多个版本）：\n");
             for (Map.Entry<String, List<ShelfItem>> entry : versions) {
                 List<String> parts = new ArrayList<>();
-                for (ShelfItem item : entry.getValue()) {
+                long traced = 0;
+                List<ShelfItem> orderedVersions = entry.getValue().stream()
+                        .sorted(Comparator.comparing(ShelfItem::getShelfRefAt,
+                                Comparator.nullsLast(Comparator.naturalOrder())))
+                        .toList();
+                for (ShelfItem item : orderedVersions) {
                     StringBuilder part = new StringBuilder();
-                    part.append("加入 ").append(item.getShelfRefAt() == null ? "未知" : item.getShelfRefAt().toLocalDate());
+                    part.append(isImported(item) ? "导入版" : "商店版");
+                    part.append("，加入 ").append(item.getShelfRefAt() == null ? "未知" : item.getShelfRefAt().toLocalDate());
                     part.append("，").append(statusText(item));
                     if (item.getFinishAt() != null) {
                         part.append("（读完于 ").append(item.getFinishAt().toLocalDate()).append("）");
                     }
+                    boolean hasSeconds = nz(item.getReadTimeSeconds()) > 0;
+                    boolean hasNotes = nz(item.getNoteCount()) > 0;
+                    if (hasSeconds) {
+                        traced++;
+                        part.append("，有阅读时长");
+                        if (hasNotes) {
+                            part.append("和笔记");
+                        }
+                    } else if (hasNotes) {
+                        part.append("，只有笔记、没有阅读时长");
+                    } else {
+                        part.append("，没有阅读记录");
+                    }
                     parts.add(part.toString());
                 }
                 sb.append("- 《").append(entry.getKey()).append("》").append(entry.getValue().size())
-                        .append(" 个版本：").append(String.join("；", parts)).append('\n');
+                        .append(" 个版本：").append(String.join("；", parts));
+                boolean anyImported = entry.getValue().stream().anyMatch(FactPackService::isImported);
+                if (traced >= 2) {
+                    sb.append("。→ 两版都有阅读时长，才可能是换版本二刷");
+                } else if (traced == 1) {
+                    sb.append(anyImported
+                            ? "。→ 只有一版真正读过，另一版是导入的替代本，不能写成二刷"
+                            : "。→ 只有一版真正读过，另一版只是换了版本或标成读完，不能写成二刷");
+                } else {
+                    sb.append("。→ 两版都没有阅读时长，不能写成读过两遍");
+                }
+                sb.append('\n');
             }
         }
 
@@ -951,7 +982,8 @@ public class FactPackService {
             sb.append("\n重复作者（同一作者收了多本）：\n");
             for (Map.Entry<String, List<ShelfItem>> entry : authors) {
                 List<String> parts = entry.getValue().stream()
-                        .map(s -> "《" + shortTitleOf(s, bookMap) + "》" + statusText(s))
+                        .map(s -> "《" + shortTitleOf(s, bookMap) + "》" + statusText(s)
+                                + (isImported(s) ? "（导入版）" : ""))
                         .toList();
                 sb.append("- ").append(entry.getKey()).append("：").append(entry.getValue().size())
                         .append(" 本，").append(String.join("、", parts)).append('\n');
@@ -1239,6 +1271,11 @@ public class FactPackService {
             return progress <= 0 ? "打开过停在 0%" : "读到 " + progress + "%";
         }
         return "从未打开";
+    }
+
+    /** 微信读书「传书」导入的电子书 bookId 以 CB_ 开头，书店版是纯数字；用来区分二刷和换版本 */
+    private static boolean isImported(ShelfItem item) {
+        return item.getBookId() != null && item.getBookId().startsWith("CB_");
     }
 
     public static String normalizeTitle(String title) {
