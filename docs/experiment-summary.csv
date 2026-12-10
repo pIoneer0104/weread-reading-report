@@ -1,0 +1,14 @@
+metric,value
+reports,41
+chapters,287
+done,245
+needs_review,40
+fallback,2
+fallback_reports,2
+chapter_pass_rate_percent,85.4
+first_attempt_pass,121
+first_attempt_pass_rate_percent,42.2
+avg_chapter_calls,2.02
+total_tokens,4175073
+tokens_per_report,101831
+tokens_per_chapter,14547

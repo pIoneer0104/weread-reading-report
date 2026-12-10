@@ -22,6 +22,12 @@ data/
 # 本地部署、验证与文档生成脚本
 tmp/
 
+# 本地生成的报告结果与预览页
+/gen-result*.json
+/r[0-9]*.json
+/compare.html
+/preview-report.html
+
 # 系统文件
 .DS_Store
 Thumbs.db

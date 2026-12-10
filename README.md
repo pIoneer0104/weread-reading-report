@@ -54,6 +54,8 @@
 
 本地批量生成 41 份报告，共 287 章，通过 245 章，章节通过率 85.4%；未通过章节经段落复核或模板兜底后，41 份报告均完整生成。单份报告约 10 万 token，按 7 章分次调用，单章约 1.4 万。
 
+统计口径、逐章明细与复现方式见 [`docs/experiment.md`](docs/experiment.md)，可用 `scripts/batch-validate.ps1` 从数据库重新计算。
+
 ## 本地运行
 
 环境要求：JDK 21、MySQL 8、Maven 3.9+，以及微信读书和 DeepSeek 的 API Key。
